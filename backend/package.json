@@ -1,0 +1,19 @@
+{
+  "name": "krikbuzz-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Krikbuzz Live: match simulator, API and WebSocket server",
+  "scripts": {
+    "db:setup": "node src/db/setup.js",
+    "sim": "node src/sim/runner.js",
+    "sim:dry": "node scripts/dry-run.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "pg": "^8.23.1"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "_note": "Demo logins for the judges. npm run db:setup stores them with a bcrypt hash. These are demo values, so don't reuse them anywhere real. List them in README.md so the organisers can log in.",
+  "users": [
+    { "email": "fan@krikbuzz.test",   "name": "Demo Fan",   "role": "fan",   "password": "fan-demo-2026" },
+    { "email": "admin@krikbuzz.test", "name": "Demo Admin", "role": "admin", "password": "admin-demo-2026" }
+  ]
+}

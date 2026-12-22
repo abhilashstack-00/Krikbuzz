@@ -1,0 +1,38 @@
+{
+  "_note": "The demo match and the simulator's base odds. outcomeWeights are percentages per delivery, set close to T20 averages (about 8 runs an over with extras). A wide or no-ball adds 1 run and isn't a legal ball, so the over carries on. The simulator doesn't give a free hit after a no-ball.",
+  "match": {
+    "id": "demo",
+    "format": "T20",
+    "oversPerInnings": 20,
+    "maxOversPerBowler": 4,
+    "ballIntervalMs": 3000,
+    "home": "ccy",
+    "away": "hhk",
+    "venue": "Harbour Park, Vizhinjam",
+    "toss": { "mode": "random-each-loop" },
+    "loopPauseMs": 30000
+  },
+  "outcomeWeights": {
+    "dot": 33.5,
+    "1": 35,
+    "2": 7.5,
+    "3": 0.5,
+    "4": 10.5,
+    "6": 5,
+    "wicket": 4.5,
+    "wide": 3,
+    "noball": 0.5
+  },
+  "wicketKinds": {
+    "caught": 60,
+    "bowled": 18,
+    "lbw": 12,
+    "runout": 7,
+    "stumped": 3
+  },
+  "predictionBuckets": [
+    { "id": "low",  "label": "0-5",  "min": 0,  "max": 5 },
+    { "id": "mid",  "label": "6-10", "min": 6,  "max": 10 },
+    { "id": "high", "label": "11+",  "min": 11, "max": null }
+  ]
+}

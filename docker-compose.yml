@@ -1,0 +1,17 @@
+# Local Postgres for development only. The live site uses a hosted Postgres instead.
+#   docker compose up -d
+services:
+  db:
+    image: postgres:16
+    container_name: krikbuzz-pg
+    environment:
+      POSTGRES_USER: krikbuzz
+      POSTGRES_PASSWORD: krikbuzz-local
+      POSTGRES_DB: krikbuzz
+    ports:
+      - "127.0.0.1:5434:5432" # port 5434, local only, so it can't clash with anything already on 5432/5433
+    volumes:
+      - krikbuzz-pg:/var/lib/postgresql/data
+
+volumes:
+  krikbuzz-pg:

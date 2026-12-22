@@ -1,0 +1,47 @@
+{
+  "_note": "Fictional teams and players, made up for the Krikbuzz demo. Each team has an id, name, short, color and homeGround, plus a squad of 11. bat.skill and bowl.skill run from 1 to 100 and shift the simulator's odds a little. bowlingRotation is the captain's preference list, best bowler first. Each over goes to the first bowler on the list who has overs left (4 at most) and didn't bowl the over before, so the top bowlers bowl the most. The list needs at least 6 bowlers.",
+  "teams": [
+    {
+      "id": "ccy",
+      "name": "Coastal Cyclones",
+      "short": "CCY",
+      "color": "#1F8FA8",
+      "homeGround": "Harbour Park, Vizhinjam",
+      "players": [
+        { "id": "ccy-01", "name": "Aarav Menon",      "role": "bat",  "battingOrder": 1,  "bat": { "skill": 78, "style": "aggressive" }, "bowl": null },
+        { "id": "ccy-02", "name": "Kiran Dsouza",     "role": "wk",   "battingOrder": 2,  "bat": { "skill": 74, "style": "anchor" },     "bowl": null },
+        { "id": "ccy-03", "name": "Rehan Qureshi",    "role": "bat",  "battingOrder": 3,  "bat": { "skill": 82, "style": "anchor" },     "bowl": null },
+        { "id": "ccy-04", "name": "Tomas Fernandes",  "role": "bat",  "battingOrder": 4,  "bat": { "skill": 76, "style": "aggressive" }, "bowl": null },
+        { "id": "ccy-05", "name": "Nikhil Varghese",  "role": "ar",   "battingOrder": 5,  "bat": { "skill": 68, "style": "aggressive" }, "bowl": { "type": "medium", "skill": 62 } },
+        { "id": "ccy-06", "name": "Sameer Pillai",    "role": "ar",   "battingOrder": 6,  "bat": { "skill": 64, "style": "finisher" },   "bowl": { "type": "offspin", "skill": 66 } },
+        { "id": "ccy-07", "name": "Joel Mascarenhas", "role": "ar",   "battingOrder": 7,  "bat": { "skill": 58, "style": "finisher" },   "bowl": { "type": "legspin", "skill": 70 } },
+        { "id": "ccy-08", "name": "Vishnu Raghavan",  "role": "bowl", "battingOrder": 8,  "bat": { "skill": 34, "style": "tail" },       "bowl": { "type": "fast", "skill": 80 } },
+        { "id": "ccy-09", "name": "Imran Sheikh",     "role": "bowl", "battingOrder": 9,  "bat": { "skill": 26, "style": "tail" },       "bowl": { "type": "fast", "skill": 76 } },
+        { "id": "ccy-10", "name": "Deepak Nair",      "role": "bowl", "battingOrder": 10, "bat": { "skill": 20, "style": "tail" },       "bowl": { "type": "medium", "skill": 72 } },
+        { "id": "ccy-11", "name": "Arjun Kurup",      "role": "bowl", "battingOrder": 11, "bat": { "skill": 14, "style": "tail" },       "bowl": { "type": "leftarm-spin", "skill": 74 } }
+      ],
+      "bowlingRotation": ["ccy-08", "ccy-09", "ccy-11", "ccy-10", "ccy-07", "ccy-06", "ccy-05"]
+    },
+    {
+      "id": "hhk",
+      "name": "Highland Hawks",
+      "short": "HHK",
+      "color": "#B4532A",
+      "homeGround": "Ridgeview Oval, Shillong",
+      "players": [
+        { "id": "hhk-01", "name": "Tenzin Lama",      "role": "bat",  "battingOrder": 1,  "bat": { "skill": 75, "style": "aggressive" }, "bowl": null },
+        { "id": "hhk-02", "name": "Rohan Bhattarai",  "role": "bat",  "battingOrder": 2,  "bat": { "skill": 72, "style": "anchor" },     "bowl": null },
+        { "id": "hhk-03", "name": "Daniel Marak",     "role": "wk",   "battingOrder": 3,  "bat": { "skill": 80, "style": "anchor" },     "bowl": null },
+        { "id": "hhk-04", "name": "Kabir Sangma",     "role": "bat",  "battingOrder": 4,  "bat": { "skill": 77, "style": "aggressive" }, "bowl": null },
+        { "id": "hhk-05", "name": "Pranav Thapa",     "role": "ar",   "battingOrder": 5,  "bat": { "skill": 66, "style": "finisher" },   "bowl": { "type": "medium", "skill": 64 } },
+        { "id": "hhk-06", "name": "Elias Kharkongor", "role": "ar",   "battingOrder": 6,  "bat": { "skill": 62, "style": "finisher" },   "bowl": { "type": "offspin", "skill": 68 } },
+        { "id": "hhk-07", "name": "Manoj Gurung",     "role": "ar",   "battingOrder": 7,  "bat": { "skill": 55, "style": "finisher" },   "bowl": { "type": "leftarm-spin", "skill": 72 } },
+        { "id": "hhk-08", "name": "Sonam Bhutia",     "role": "bowl", "battingOrder": 8,  "bat": { "skill": 30, "style": "tail" },       "bowl": { "type": "fast", "skill": 78 } },
+        { "id": "hhk-09", "name": "Akash Rai",        "role": "bowl", "battingOrder": 9,  "bat": { "skill": 24, "style": "tail" },       "bowl": { "type": "fast", "skill": 77 } },
+        { "id": "hhk-10", "name": "Lalremruata Hmar", "role": "bowl", "battingOrder": 10, "bat": { "skill": 18, "style": "tail" },       "bowl": { "type": "legspin", "skill": 75 } },
+        { "id": "hhk-11", "name": "Bikram Limbu",     "role": "bowl", "battingOrder": 11, "bat": { "skill": 12, "style": "tail" },       "bowl": { "type": "medium", "skill": 70 } }
+      ],
+      "bowlingRotation": ["hhk-08", "hhk-09", "hhk-10", "hhk-07", "hhk-11", "hhk-06", "hhk-05"]
+    }
+  ]
+}
