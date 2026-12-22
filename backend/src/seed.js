@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { buildContext } = require('./cricket/engine');
 
-const SEED_DIR = path.join(__dirname, '../../seed');
+const SEED_DIR = path.join(__dirname, '../seed');
 
 const readSeed = (name) => JSON.parse(fs.readFileSync(path.join(SEED_DIR, name), 'utf8'));
 

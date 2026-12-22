@@ -31,7 +31,7 @@ The API tests use a second, throwaway database so they never touch your match da
 
 ## API
 
-Everything is JSON under `/api`. To call a route that needs a login, send the token you got from register or login as `Authorization: Bearer <token>`. The demo fan and admin logins are in `seed/users.json`.
+Everything is JSON under `/api`. To call a route that needs a login, send the token you got from register or login as `Authorization: Bearer <token>`. The demo fan and admin logins are in `backend/seed/users.json`.
 
 | Route | Who can call it | What it does |
 |---|---|---|
@@ -49,7 +49,7 @@ A token only holds the user id. The server looks up the role in the database on 
 
 ## How the match data works
 
-- `seed/` holds two fictional teams of 11, the `demo` match settings and the simulator's odds, and the demo logins.
+- `backend/seed/` holds two fictional teams of 11, the `demo` match settings and the simulator's odds, and the demo logins.
 - `backend/src/cricket/engine.js` decides each ball. It's pure: it never touches the database, a timer or `Math.random`, so the same seed always plays the same match. That's how the tests can check hundreds of matches.
 - `backend/src/sim/runner.js` saves each ball with the next `seq`, then announces it. `seq` never resets: when the demo restarts, it starts a new `loop` and carries on counting.
 - The scorecard isn't stored anywhere. `backend/src/cricket/scorecard.js` works it out from the `balls` table every time.
