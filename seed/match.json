@@ -5,12 +5,9 @@
     "format": "T20",
     "oversPerInnings": 20,
     "maxOversPerBowler": 4,
-    "ballIntervalMs": 3000,
     "home": "ccy",
     "away": "hhk",
-    "venue": "Harbour Park, Vizhinjam",
-    "toss": { "mode": "random-each-loop" },
-    "loopPauseMs": 30000
+    "venue": "Harbour Park, Vizhinjam"
   },
   "outcomeWeights": {
     "dot": 33.5,

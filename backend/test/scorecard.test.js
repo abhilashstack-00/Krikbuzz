@@ -46,7 +46,7 @@ test('a hand-written over adds up', () => {
   ]);
 });
 
-test('no balls, no innings', () => {
+test('an empty list of balls gives no innings', () => {
   assert.deepEqual(buildScorecard([]), []);
 });
 

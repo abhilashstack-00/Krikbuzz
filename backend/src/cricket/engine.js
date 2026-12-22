@@ -5,7 +5,7 @@
 // switching to the new one.
 //
 // Simplifications, also listed in README.md: there are no byes or leg-byes, a run-out always
-// dismisses the striker, the new batter always takes strike, and a tie stays a tie.
+// dismisses the striker, the new batter always takes strike, and a tie has no super over.
 
 const { pickWeighted } = require('./rng');
 
@@ -61,8 +61,8 @@ function buildContext(teamsSeed, matchSeed) {
 const otherTeam = (ctx, id) => (id === ctx.home ? ctx.away : ctx.home);
 
 // Next bowler: the first one in the team's preference list who has overs left and didn't bowl
-// the last over. The top two bowl in a spell from each end until their overs run out, then the
-// next two, and so on, so the best bowlers bowl the most.
+// the last over. The top two bowl one end each until their overs run out, then the next two
+// take over, and so on. That way the best bowlers bowl the most.
 function chooseBowler(ctx, s) {
   const id = ctx.teams[s.bowling].rotation
     .find((b) => (s.bowlerOvers[b] || 0) < ctx.maxOversPerBowler && b !== s.lastOverBowler);

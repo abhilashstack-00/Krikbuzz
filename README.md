@@ -6,7 +6,7 @@ Work in progress. Done so far: the database schema, seed data and the ball simul
 
 ## Run it locally
 
-Needs Node 22+ and Docker.
+You need Node 22+ and Docker.
 
 ```
 docker compose up -d                 # Postgres on 127.0.0.1:5434
@@ -28,10 +28,10 @@ npm run sim:dry -- --stats           # 500 matches: averages, and how often each
 ## How the match data works
 
 - `seed/` holds two fictional teams of 11, the `demo` match settings and the simulator's odds, and the demo logins.
-- `backend/src/cricket/engine.js` decides each ball. It's pure: same seed, same match. So it's tested over hundreds of matches.
+- `backend/src/cricket/engine.js` decides each ball. It's pure: it never touches the database, a timer or `Math.random`, so the same seed always plays the same match. That's how the tests can check hundreds of matches.
 - `backend/src/sim/runner.js` saves each ball with the next `seq`, then announces it. `seq` never resets: when the demo restarts, it starts a new `loop` and carries on counting.
-- The scorecard is always worked out from the `balls` table (`backend/src/cricket/scorecard.js`), never stored.
+- The scorecard isn't stored anywhere. `backend/src/cricket/scorecard.js` works it out from the `balls` table every time.
 
 Numbering: overs are 0-based like a scoreboard (`3.2` = `over_no` 3, `ball_no` 2). A wide or no-ball shares its number with the legal ball that follows.
 
-Simplifications: no byes or leg-byes, a run-out always dismisses the striker, the new batter takes strike, a tie stays a tie. After a server restart, the unfinished loop is marked abandoned and a new one starts. The same happens if a save goes through but the runner never hears back.
+Simplifications: no byes or leg-byes, a run-out always dismisses the striker, the new batter takes strike, and a tie has no super over. After a server restart, the unfinished loop is marked abandoned and a new one starts. The same happens if a save goes through but the runner never hears back.

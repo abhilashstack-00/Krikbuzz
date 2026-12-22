@@ -1,5 +1,5 @@
 {
-  "_note": "Fictional teams and players, made up for the Krikbuzz demo. Each team has an id, name, short, color and homeGround, plus a squad of 11. bat.skill and bowl.skill run from 1 to 100 and shift the simulator's odds a little. bowlingRotation is the captain's preference list, best bowler first. Each over goes to the first bowler on the list who has overs left (4 at most) and didn't bowl the over before, so the top bowlers bowl the most. The list needs at least 6 bowlers.",
+  "_note": "Teams and players made up for the Krikbuzz demo. Each team has an id, name, short, color and homeGround, plus a squad of 11. bat.skill and bowl.skill run from 1 to 100 and shift the simulator's odds a little. bowlingRotation is the captain's preference list, best bowler first. Each over goes to the first bowler on the list who has overs left (4 at most) and didn't bowl the over before, so the top bowlers bowl the most. The list needs at least 6 bowlers.",
   "teams": [
     {
       "id": "ccy",
