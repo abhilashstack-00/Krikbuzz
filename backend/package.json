@@ -4,6 +4,8 @@
   "private": true,
   "description": "Krikbuzz Live: match simulator, API and WebSocket server",
   "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
     "db:setup": "node src/db/setup.js",
     "sim": "node src/sim/runner.js",
     "sim:dry": "node scripts/dry-run.js",
@@ -14,6 +16,8 @@
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
     "pg": "^8.23.1"
   }
 }

@@ -47,25 +47,32 @@ class MatchRunner extends EventEmitter {
     this.running = false;
     this.lockClient = null;
     this.outOfSync = false; // true when the database has a ball this runner doesn't know about
+    this.restartReason = null; // set by requestRestart(), acted on at the next tick
   }
 
-  // The current loop's state, for the API (score, who's batting, the next over to predict).
+  // The current loop's state, or null while this server isn't the one bowling the match.
   snapshot() {
     return this.state && { matchId: this.matchId, lastSeq: this.seq, ...this.state };
   }
 
+  // For the admin's restart action. It waits for the next tick instead of running now, so
+  // a restart can never happen in the middle of saving a ball.
+  requestRestart(reason) {
+    this.restartReason = reason;
+  }
+
   async start() {
     this.running = true;
-    await this.acquireLock();
-    if (!this.running) return; // stopped while waiting for the lock
+    if (!(await this.acquireLock())) return; // stopped while waiting for the lock
     await this.restartFromDatabase('Abandoned: server restarted');
     this.schedule(this.intervalMs);
   }
 
   // Reads the seq counter back from the database and starts a new loop. The engine state
   // lives only in memory, so half a match can't be resumed: the unfinished loop is marked
-  // abandoned and seq keeps counting up. This runs at startup, and again whenever the
-  // database turns out to have a ball the runner doesn't know about.
+  // abandoned and seq keeps counting up. This runs at startup, when an admin asks for a
+  // restart, after losing the match lock, and whenever the database turns out to have a ball
+  // the runner doesn't know about.
   async restartFromDatabase(reason) {
     const { rows: [m] } = await this.pool.query(
       `SELECT m.current_loop, GREATEST(m.last_seq, COALESCE(MAX(b.seq), 0)) AS last_seq
@@ -86,10 +93,10 @@ class MatchRunner extends EventEmitter {
   async stop() {
     this.running = false;
     clearTimeout(this.timer);
-    if (this.lockClient) {
-      await this.lockClient.query('SELECT pg_advisory_unlock(hashtext($1))', [this.lockName()]).catch(() => {});
-      this.lockClient.release();
-      this.lockClient = null;
+    const client = this.lockClient;
+    if (client) {
+      await client.query('SELECT pg_advisory_unlock(hashtext($1))', [this.lockName()]).catch(() => {});
+      this.releaseLockClient(client);
     }
   }
 
@@ -98,16 +105,36 @@ class MatchRunner extends EventEmitter {
   }
 
   // Only one server may bowl the match. During a deploy the old and new server overlap for
-  // a moment; the new one waits here until the old one lets go of the lock.
+  // a moment; the new one waits here until the old one lets go of the lock. Returns false if
+  // the runner was stopped while it waited.
   async acquireLock() {
-    this.lockClient = await this.pool.connect();
-    for (;;) {
-      const { rows: [r] } = await this.lockClient.query('SELECT pg_try_advisory_lock(hashtext($1)) AS ok', [this.lockName()]);
-      if (r.ok) return;
-      if (!this.running) return;
-      console.log('[sim] another server is running this match; waiting for it to stop');
-      await new Promise((resolve) => setTimeout(resolve, 5000));
+    const client = await this.pool.connect();
+    this.lockClient = client;
+    // Postgres frees the lock when the connection holding it breaks. Forgetting the connection
+    // here makes the next tick get the lock again.
+    client.on('error', (err) => {
+      console.error('[sim] lost the connection that holds the match lock:', err.message);
+      this.releaseLockClient(client, err);
+    });
+    try {
+      for (;;) {
+        const { rows: [r] } = await client.query('SELECT pg_try_advisory_lock(hashtext($1)) AS ok', [this.lockName()]);
+        if (r.ok) return true;
+        console.log('[sim] another server is running this match; waiting for it to stop');
+        await new Promise((resolve) => setTimeout(resolve, 5000));
+        if (!this.running) return false;
+      }
+    } catch (err) {
+      this.releaseLockClient(client, err);
+      throw err;
     }
+  }
+
+  // Hands the lock's connection back to the pool, once. With an error, the pool closes it.
+  releaseLockClient(client, err) {
+    if (this.lockClient !== client) return;
+    this.lockClient = null;
+    client.release(err);
   }
 
   schedule(delayMs) {
@@ -118,9 +145,17 @@ class MatchRunner extends EventEmitter {
   async tick() {
     const startedAt = Date.now();
     try {
-      if (this.outOfSync) {
-        await this.restartFromDatabase('Abandoned: lost track of a save');
+      if (!this.lockClient) {
+        // Another server may have taken the match over, so this one's state is out of date.
+        // Get the lock back, then start again from the database.
+        this.state = null;
+        this.restartReason ??= 'Abandoned: lost the match lock';
+        if (!(await this.acquireLock())) return;
+      }
+      if (this.outOfSync || this.restartReason) {
+        await this.restartFromDatabase(this.restartReason ?? 'Abandoned: lost track of a save');
         this.outOfSync = false;
+        this.restartReason = null;
       } else if (this.state.finished) {
         await this.startLoop(this.state.loop + 1);
       } else {
@@ -138,7 +173,7 @@ class MatchRunner extends EventEmitter {
       }
     }
     // Subtract the time this tick took from the wait, so balls keep a steady beat.
-    const wait = this.state.finished ? this.loopPauseMs : this.intervalMs;
+    const wait = this.state?.finished ? this.loopPauseMs : this.intervalMs;
     this.schedule(Math.max(0, wait - (Date.now() - startedAt)));
   }
 

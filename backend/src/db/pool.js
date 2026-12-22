@@ -1,14 +1,6 @@
 // One shared Postgres connection pool for the whole server.
-const path = require('node:path');
+require('../env');
 const { Pool } = require('pg');
-
-// Load backend/.env if there is one. Node has a built-in loader for this, so the project
-// doesn't need the dotenv package. On the host, the variables come from its settings instead.
-try {
-  process.loadEnvFile(path.join(__dirname, '../../.env'));
-} catch {
-  // Production has no .env file, and that's expected.
-}
 
 if (!process.env.DATABASE_URL) {
   throw new Error('DATABASE_URL is not set. Copy backend/.env.example to backend/.env and fill it in.');
@@ -21,5 +13,8 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 10, con
 
 // An idle connection dropped by the database must not crash the server.
 pool.on('error', (err) => console.error('[db] idle client error:', err.message));
+// Neither must one that drops while it's in use. The query running on it fails, and the code
+// that sent the query deals with that, so there's nothing more to do here.
+pool.on('connect', (client) => client.on('error', () => {}));
 
 module.exports = pool;

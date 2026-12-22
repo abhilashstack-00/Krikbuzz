@@ -1,0 +1,67 @@
+// The HTTP API. createApp() is handed everything it needs (the database pool, the match
+// runner, the JWT secret), so the tests can build one against a test database without
+// starting the simulator or using the real port.
+
+const express = require('express');
+const { createAuth } = require('./http/auth');
+const { HttpError } = require('./http/errors');
+const { authRoutes } = require('./routes/auth');
+const { matchRoutes } = require('./routes/matches');
+const { adminRoutes } = require('./routes/admin');
+
+function createApp({ pool, runner = null, jwtSecret, trustProxy = false, rateLimits = {} }) {
+  const auth = createAuth({ pool, jwtSecret });
+  const app = express();
+  app.disable('x-powered-by');
+  // Behind a host's proxy, req.ip would be the proxy's address for every visitor. This makes
+  // Express take the visitor's address from X-Forwarded-For instead. The rate limits need it.
+  if (trustProxy) app.set('trust proxy', 1);
+  app.use(express.json({ limit: '10kb' }));
+
+  // For uptime monitors: can we reach the database, is this server bowling, and how long
+  // ago was the last ball saved?
+  app.get('/api/health', async (req, res) => {
+    let lastBallAt;
+    try {
+      const { rows } = await pool.query('SELECT max(created_at) AS last_ball_at FROM balls');
+      lastBallAt = rows[0].last_ball_at;
+    } catch (err) {
+      console.error('[api] health check could not reach the database:', err.message);
+      return res.status(503).json({ ok: false, database: 'down' });
+    }
+    res.json({
+      ok: true,
+      database: 'up',
+      // 'waiting' means another server holds the match and this one is ready to take over.
+      simulator: runner?.snapshot() ? 'running' : runner?.running ? 'waiting' : 'off',
+      lastBallAt,
+      secondsSinceLastBall: lastBallAt ? Math.round((Date.now() - lastBallAt.getTime()) / 1000) : null,
+    });
+  });
+
+  app.use('/api/auth', authRoutes({ pool, auth, rateLimits }));
+  app.use('/api/matches', matchRoutes({ pool }));
+  app.use('/api/admin', adminRoutes({ runner, auth }));
+  app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
+  app.use(sendError);
+  return app;
+}
+
+// Postgres's error code for text it can't store, which here means text with a null byte in it.
+const UNSTORABLE_TEXT = '22021';
+
+// Turns a thrown error into a JSON reply. Only HttpError messages reach the client. Anything
+// unexpected is logged, and the client just gets a 500. Express treats this as the error
+// handler because it takes four arguments.
+function sendError(err, req, res, next) {
+  if (err instanceof HttpError) return res.status(err.status).set(err.headers).json({ error: err.message });
+  if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'The request body is not valid JSON' });
+  if (err.type === 'entity.too.large') return res.status(413).json({ error: 'The request body is too large' });
+  // Express puts a 4xx status on other requests it can't read, such as a badly encoded URL.
+  const status = err.code === UNSTORABLE_TEXT ? 400 : err.status;
+  if (status >= 400 && status < 500) return res.status(status).json({ error: 'The request is not valid' });
+  console.error(`[api] ${req.method} ${req.originalUrl} failed:`, err);
+  return res.status(500).json({ error: 'Something went wrong on our side' });
+}
+
+module.exports = { createApp };
