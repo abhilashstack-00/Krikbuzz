@@ -23,10 +23,7 @@ server.listen(port, () => console.log(`[api] listening on port ${port}`));
 
 runner.on('loop_start', (e) => console.log(`[sim] loop ${e.loop} started at ball ${e.seq + 1}`));
 runner.on('match_end', (e) => console.log(`[sim] loop ${e.loop}: ${e.result.text}`));
-runner.start().catch((err) => {
-  console.error('[sim] could not start:', err.message);
-  process.exit(1);
-});
+runner.start();
 
 // The host sends SIGTERM before it replaces this server. Stop bowling first, which frees
 // the match for the new server. Then answer the requests already in progress, and only after

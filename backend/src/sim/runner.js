@@ -61,11 +61,12 @@ class MatchRunner extends EventEmitter {
     this.restartReason = reason;
   }
 
+  // The first tick gets the match lock and starts a new loop. If the database can't be reached
+  // yet, that tick fails and the next one tries again, so the server can start before it.
   async start() {
     this.running = true;
-    if (!(await this.acquireLock())) return; // stopped while waiting for the lock
-    await this.restartFromDatabase('Abandoned: server restarted');
-    this.schedule(this.intervalMs);
+    this.restartReason = 'Abandoned: server restarted';
+    await this.tick();
   }
 
   // Reads the seq counter back from the database and starts a new loop. The engine state
@@ -262,8 +263,5 @@ if (require.main === module) {
   };
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
-  runner.start().catch((err) => {
-    console.error('[sim] could not start:', err.message);
-    process.exit(1);
-  });
+  runner.start();
 }

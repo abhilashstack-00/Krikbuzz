@@ -213,7 +213,7 @@ describe('HTTP API', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () => 
     assert.deepEqual(r.json, { error: 'Not found' });
   });
 
-  // The last two move the demo on to a new loop.
+  // The last three move the demo on to a new loop.
   test('only an admin can restart the demo, and the next tick starts a new loop', async () => {
     const path = '/api/admin/matches/demo/restart';
     assert.equal((await call('POST', path)).status, 401);
@@ -236,5 +236,29 @@ describe('HTTP API', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () => 
     await runner.tick();
     assert.ok(runner.lockClient, 'the runner has the lock again');
     assert.equal(runner.snapshot().loop, loop + 1);
+  });
+
+  test('a server that starts before its database waits for it', async () => {
+    await runner.stop(); // frees the match for the new server
+    const { loop } = runner.snapshot();
+    let up = false;
+    const slowPool = {
+      connect: async () => {
+        if (!up) throw new Error('the database is still starting');
+        return pool.connect();
+      },
+      query: (sql, params) => pool.query(sql, params),
+    };
+    const late = new MatchRunner({ pool: slowPool, ctx: loadContext(), intervalMs: 20 });
+    try {
+      await late.start();
+      assert.equal(late.snapshot(), null);
+      const started = once(late, 'loop_start', { signal: AbortSignal.timeout(5000) });
+      up = true;
+      await started;
+      assert.equal(late.snapshot().loop, loop + 1);
+    } finally {
+      await late.stop();
+    }
   });
 });
