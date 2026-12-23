@@ -1,0 +1,137 @@
+// The live feed: a WebSocket server on /ws that tells everyone watching about each ball.
+//
+// Watching needs no login. A new visitor connects to /ws. Someone coming back connects to
+// /ws?lastSeq=123, where 123 is the last ball they have. The first message they get is
+//   'snapshot'   the match and every ball of the current loop, for a new visitor
+//   'replay'     the match and only the balls after lastSeq, for someone coming back
+// After that they get each message as it happens: 'ball', 'commentary', 'over_end',
+// 'innings_end', 'match_end' and 'loop_start', plus a 'heartbeat' every 10 s.
+//
+// Balls keep coming while the server is reading the missed ones from the database, so it
+// catches a client up in this order:
+//   1. put the client on the live list straight away, but hold its live messages back
+//   2. read the balls it missed and send them
+//   3. send the messages held back, leaving out any ball that was already part of step 2
+// Joining the list after step 2 would be simpler, but a ball that landed in between would
+// be lost.
+
+const { WebSocketServer } = require('ws');
+const { describeBall } = require('../cricket/format');
+const { fromRow } = require('../db/balls');
+const { loadMatch, matchFacts } = require('../db/matches');
+
+// More than a whole loop (about 250 balls), so anyone who comes back during the same match
+// gets a replay. For someone away longer, the current match is more use than all they missed.
+const MAX_REPLAY = 300;
+
+// The last ball a returning client has, or null for a new visitor.
+function lastSeqFrom(url) {
+  const value = new URLSearchParams(url.split('?')[1]).get('lastSeq');
+  return /^\d{1,15}$/.test(value) ? Number(value) : null;
+}
+
+function createLiveFeed({ server, pool, runner, heartbeatMs = 10000 }) {
+  const { matchId, ctx } = runner;
+  const names = Object.fromEntries(Object.values(ctx.players).map((p) => [p.id, p.name]));
+  // held: the messages held back during steps 1 and 2, or null once the client is live
+  const clients = new Set(); // { socket, held, lastSeq, heardAt }
+
+  const wss = new WebSocketServer({
+    server,
+    path: '/ws',
+    clientTracking: false,
+    maxPayload: 1024, // clients have nothing to say here, so a big message is a mistake or an attack
+    closeTimeout: 2000, // on shutdown, don't wait the usual 30 s for a phone that has lost its signal
+  });
+
+  wss.on('connection', (socket, req) => {
+    const client = { socket, held: [], lastSeq: 0, heardAt: Date.now() };
+    clients.add(client);
+    socket.on('pong', () => { client.heardAt = Date.now(); });
+    socket.on('close', () => clients.delete(client));
+    // ws already hangs up on a client that sends something broken. But an 'error' event that
+    // nobody listens for stops the whole server, so there has to be a listener.
+    socket.on('error', () => {});
+
+    catchUp(client, lastSeqFrom(req.url)).catch((err) => {
+      console.error('[ws] could not catch a client up:', err.message);
+      socket.close(1011, 'Could not read the match'); // the page waits a moment and tries again
+    });
+  });
+
+  async function catchUp(client, lastSeq) {
+    const match = await loadMatch(pool, matchId);
+    const latestSeq = Number(match.m.last_seq);
+    const missed = lastSeq === null ? null : await missedBalls(lastSeq, latestSeq);
+    client.socket.send(JSON.stringify({
+      type: missed ? 'replay' : 'snapshot',
+      seq: latestSeq,
+      match: { ...matchFacts(match), players: names },
+      balls: (missed ?? match.balls).map((b) => ({ ...b, commentary: b.commentary ?? describeBall(ctx, b) })),
+    }));
+
+    client.lastSeq = latestSeq;
+    const { held } = client;
+    client.held = null;
+    for (const message of held) deliver(client, message);
+  }
+
+  // The balls after lastSeq, or null if the client needs a snapshot instead.
+  async function missedBalls(lastSeq, latestSeq) {
+    const count = latestSeq - lastSeq;
+    if (count < 0 || count > MAX_REPLAY) return null; // below 0 means it isn't one of our seqs
+    const { rows } = await pool.query(
+      'SELECT * FROM balls WHERE match_id = $1 AND seq > $2 AND seq <= $3 ORDER BY seq',
+      [matchId, lastSeq, latestSeq]
+    );
+    // seq never skips a number, so too few rows means the oldest ones have been deleted.
+    return rows.length === count ? rows.map(fromRow) : null;
+  }
+
+  function deliver(client, { type, seq, json }) {
+    if (type === 'ball') {
+      if (seq <= client.lastSeq) return; // it was in the snapshot or the replay
+      client.lastSeq = seq;
+    }
+    client.socket.send(json);
+  }
+
+  function broadcast(type, event) {
+    // Turned into text once here, not once for every client.
+    const message = { type, seq: event.seq, json: JSON.stringify({ type, ...event }) };
+    for (const client of clients) {
+      if (client.held) client.held.push(message);
+      else deliver(client, message);
+    }
+  }
+
+  runner.on('ball', (ball) => {
+    broadcast('ball', ball);
+    // A message of its own, so slow commentary can never hold up the score.
+    broadcast('commentary', { matchId, seq: ball.seq, text: describeBall(ctx, ball) });
+  });
+  for (const type of ['over_end', 'innings_end', 'match_end', 'loop_start']) {
+    runner.on(type, (event) => broadcast(type, event));
+  }
+
+  // Each side has to notice when the other has gone, because a phone that loses its signal
+  // doesn't say goodbye. Browsers answer a ping by themselves, so a client that has missed
+  // three is gone. The page can't see pings, so it gets a heartbeat message to listen for.
+  const heartbeat = setInterval(() => {
+    for (const { socket, heardAt } of clients) {
+      if (Date.now() - heardAt > 3 * heartbeatMs) socket.terminate();
+      else socket.ping();
+    }
+    broadcast('heartbeat', { matchId });
+  }, heartbeatMs);
+
+  function close() {
+    clearInterval(heartbeat);
+    wss.close();
+    for (const { socket } of clients) socket.close(1012, 'The server is restarting');
+  }
+
+  return { close };
+}
+
+module.exports = { createLiveFeed };

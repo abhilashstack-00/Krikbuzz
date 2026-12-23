@@ -36,6 +36,7 @@ function createApp({ pool, runner = null, jwtSecret, trustProxy = false, rateLim
       simulator: runner?.snapshot() ? 'running' : runner?.running ? 'waiting' : 'off',
       lastBallAt,
       secondsSinceLastBall: lastBallAt ? Math.round((Date.now() - lastBallAt.getTime()) / 1000) : null,
+      time: new Date(), // the load test needs it, to compare its own clock with this one
     });
   });
 

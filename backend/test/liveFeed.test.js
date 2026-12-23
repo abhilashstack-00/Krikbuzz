@@ -1,0 +1,249 @@
+// The live feed end to end: a real server, a real Postgres and real WebSocket clients. Like the
+// API tests, it needs TEST_DATABASE_URL and skips without it.
+
+require('../src/env');
+const { describe, test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const net = require('node:net');
+const { once } = require('node:events');
+const { setTimeout: sleep } = require('node:timers/promises');
+const { Pool } = require('pg');
+const { WebSocket } = require('ws');
+const { setup } = require('../src/db/setup');
+const { createLiveFeed } = require('../src/realtime/liveFeed');
+const { MatchRunner } = require('../src/sim/runner');
+const { loadContext } = require('../src/seed');
+const { mulberry32 } = require('../src/cricket/rng');
+
+const DB_URL = process.env.TEST_DATABASE_URL;
+
+async function waitFor(condition, what) {
+  const deadline = Date.now() + 5000;
+  while (!condition()) {
+    assert.ok(Date.now() < deadline, `timed out waiting for ${what}`);
+    await sleep(5);
+  }
+}
+
+// Every ball in a list of messages, in the order it arrived, as seq numbers.
+const seqs = (messages) => messages.flatMap((m) => (m.type === 'ball' ? [m.seq] : (m.balls ?? []).map((b) => b.seq)));
+const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+describe('Live feed', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () => {
+  let pool;
+  let runner;
+  let firstSeq; // the first ball this file bowled
+  let main; // the server most of the tests share
+  const servers = [];
+
+  const latestSeq = () => runner.snapshot().lastSeq;
+
+  async function bowl(balls) {
+    for (let i = 0; i < balls; i += 1) {
+      if (runner.state.finished) await runner.startLoop(runner.state.loop + 1);
+      await runner.bowlOne();
+    }
+  }
+
+  async function serve(options) {
+    const server = http.createServer().listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const feed = createLiveFeed({ server, pool, runner, ...options });
+    servers.push({ server, feed });
+    const { port } = server.address();
+    return { server, feed, port, url: `ws://127.0.0.1:${port}/ws` };
+  }
+
+  // Connects a client that keeps everything it's sent.
+  async function watch(query = '', { url = main.url, ...options } = {}) {
+    const socket = new WebSocket(url + query, options);
+    const messages = [];
+    socket.on('message', (data) => messages.push(JSON.parse(data)));
+    await waitFor(() => messages.length > 0, 'the first message');
+    return { socket, messages };
+  }
+
+  before(async () => {
+    pool = new Pool({ connectionString: DB_URL, max: 5 });
+    await setup(pool);
+    // Skipping 1000 numbers makes it look as if older balls have been deleted, and lets the
+    // tests ask for a seq from long ago even when the database is new.
+    await pool.query("UPDATE matches SET last_seq = last_seq + 1000 WHERE id = 'demo'");
+    runner = new MatchRunner({ pool, ctx: loadContext(), rng: mulberry32(11), keepLoops: 3 });
+    await runner.restartFromDatabase('Abandoned: test run');
+    firstSeq = latestSeq() + 1;
+    await bowl(15);
+    main = await serve();
+  });
+
+  // Closing every server here means a test that fails halfway can't leave one running.
+  after(async () => {
+    for (const { server, feed } of servers) {
+      feed.close();
+      server.close();
+    }
+    await pool?.end();
+  });
+
+  test('a new visitor gets the match so far, then each ball with its commentary after it', async () => {
+    const { socket, messages } = await watch();
+    const last = latestSeq();
+    await bowl(1);
+    await waitFor(() => messages.length >= 3, 'the ball and its commentary');
+    const [snapshot, ball, commentary] = messages;
+
+    assert.equal(snapshot.type, 'snapshot');
+    assert.equal(snapshot.seq, last);
+    assert.deepEqual(seqs([snapshot]), range(last - 14, last));
+    assert.equal(snapshot.match.loop, runner.snapshot().loop);
+    assert.equal(snapshot.match.players[snapshot.balls[0].striker], runner.ctx.players[snapshot.balls[0].striker].name);
+    assert.ok(snapshot.balls.every((b) => b.commentary), 'balls from the database come with their commentary');
+
+    assert.deepEqual([ball.type, ball.seq, ball.commentary], ['ball', last + 1, undefined]);
+    assert.deepEqual([commentary.type, commentary.seq], ['commentary', last + 1]);
+    assert.ok(commentary.text);
+    socket.close();
+  });
+
+  test('someone who comes back gets exactly the balls they missed, once each', async () => {
+    const away = await watch();
+    const last = latestSeq();
+    away.socket.terminate();
+    await bowl(10);
+
+    const { socket, messages } = await watch(`?lastSeq=${last}`);
+    assert.equal(messages[0].type, 'replay');
+    assert.deepEqual(seqs(messages), range(last + 1, last + 10));
+    await bowl(1);
+    await waitFor(() => seqs(messages).length > 10, 'the next live ball');
+    assert.deepEqual(seqs(messages), range(last + 1, last + 11));
+    socket.close();
+  });
+
+  test('someone whose missed balls have partly been deleted gets the whole match instead', async () => {
+    const { socket, messages: [message] } = await watch(`?lastSeq=${firstSeq - 5}`);
+    assert.equal(message.type, 'snapshot');
+    assert.deepEqual(seqs([message]), range(firstSeq, latestSeq()));
+    socket.close();
+  });
+
+  test('balls bowled while the server is reading the missed ones are not lost or doubled', async () => {
+    const last = latestSeq();
+    await bowl(3);
+    // This pool bowls a ball just before and just after every read, the worst moments for one.
+    const busyPool = {
+      query: async (sql, params) => {
+        await bowl(1);
+        const result = await pool.query(sql, params);
+        await bowl(1);
+        return result;
+      },
+    };
+    const busy = await serve({ pool: busyPool });
+    for (const query of [`?lastSeq=${last}`, '']) {
+      const { socket, messages } = await watch(query, { url: busy.url });
+      await waitFor(() => seqs(messages).at(-1) === latestSeq(), 'the newest ball');
+      const got = seqs(messages);
+      assert.ok(seqs(messages.slice(1)).length >= 5, 'some of them did land during the reads');
+      assert.deepEqual(got, range(got[0], latestSeq()), query || 'a new visitor');
+      if (query) assert.equal(got[0], last + 1);
+      socket.close();
+    }
+  });
+
+  test('a replay carries on into the next match', async () => {
+    while (!runner.state.finished) await bowl(1);
+    const last = latestSeq() - 5;
+    const { loop } = runner.snapshot();
+    await bowl(4); // starts the next loop
+    const { socket, messages: [replay] } = await watch(`?lastSeq=${last}`);
+    assert.equal(replay.type, 'replay');
+    assert.deepEqual(seqs([replay]), range(last + 1, last + 9));
+    assert.deepEqual([...new Set(replay.balls.map((b) => b.loop))], [loop, loop + 1]);
+    assert.equal(replay.match.loop, loop + 1);
+    socket.close();
+  });
+
+  test('so does anyone away too long, or with a lastSeq that makes no sense', async () => {
+    await bowl(Math.max(0, 302 - (latestSeq() - firstSeq))); // enough that all 301 are still saved
+    const cases = {
+      'away for 301 balls': latestSeq() - 301,
+      'a ball that hasn\'t been bowled yet': latestSeq() + 50,
+      'not a number': 'abc',
+      'a negative number': -1,
+      'nothing after the =': '',
+    };
+    for (const [name, lastSeq] of Object.entries(cases)) {
+      const { socket, messages: [message] } = await watch(`?lastSeq=${lastSeq}`);
+      assert.equal(message.type, 'snapshot', name);
+      assert.ok(message.balls.every((b) => b.loop === runner.snapshot().loop), name);
+      socket.close();
+    }
+  });
+
+  test('50 people all get every ball in well under a second', async () => {
+    const delays = [];
+    const crowd = await Promise.all(Array.from({ length: 50 }, () => watch()));
+    for (const { socket } of crowd) {
+      socket.on('message', (data) => {
+        const message = JSON.parse(data);
+        if (message.type === 'ball') delays.push(Date.now() - message.bowledAt);
+      });
+    }
+    const last = latestSeq();
+    await bowl(6);
+    await waitFor(() => delays.length === 300, '6 balls for each of 50 people');
+    for (const { socket, messages } of crowd) {
+      assert.deepEqual(seqs(messages.slice(1)), range(last + 1, last + 6));
+      socket.close();
+    }
+    assert.ok(Math.max(...delays) < 1000, `the slowest took ${Math.max(...delays)} ms`);
+  });
+
+  test('a client that sends rubbish is cut off, and everyone else carries on', async (t) => {
+    // The test runner hides a crash that another connection's message causes, so look for one.
+    const crashes = [];
+    const onCrash = (err) => crashes.push(err.message);
+    process.on('uncaughtException', onCrash);
+    t.after(() => process.off('uncaughtException', onCrash));
+
+    const good = await watch();
+    const bad = await watch();
+    bad.socket.send('x'.repeat(5000));
+    const [code] = await once(bad.socket, 'close');
+    assert.equal(code, 1009, 'message too big');
+    const last = latestSeq();
+    await bowl(1);
+    await waitFor(() => seqs(good.messages).at(-1) === last + 1, 'the next ball');
+    assert.deepEqual(crashes, []);
+    good.socket.close();
+  });
+
+  test('a connection that has gone quiet is dropped, and a healthy one is kept', async () => {
+    const quick = await serve({ heartbeatMs: 100 });
+    const healthy = await watch('', { url: quick.url });
+    const dead = await watch('', { url: quick.url, autoPong: false });
+    await once(dead.socket, 'close', { signal: AbortSignal.timeout(3000) });
+    await sleep(300);
+    assert.equal(healthy.socket.readyState, WebSocket.OPEN);
+    assert.ok(healthy.messages.some((m) => m.type === 'heartbeat'));
+    healthy.socket.close();
+  });
+
+  test('the server can stop while people are watching, even one who never answers', async () => {
+    const stopping = await serve();
+    const { socket } = await watch('', { url: stopping.url });
+    // Opens the feed by hand and then ignores everything the server says.
+    const mute = net.connect(stopping.port, '127.0.0.1');
+    mute.on('error', () => {});
+    mute.write('GET /ws HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: MDEyMzQ1Njc4OWFiY2RlZg==\r\n\r\n');
+    await once(mute, 'data');
+
+    const told = once(socket, 'close', { signal: AbortSignal.timeout(4000) });
+    stopping.feed.close();
+    stopping.server.close();
+    assert.equal((await told)[0], 1012, 'the reason is "service restart"');
+    await once(stopping.server, 'close', { signal: AbortSignal.timeout(4000) });
+  });
+});

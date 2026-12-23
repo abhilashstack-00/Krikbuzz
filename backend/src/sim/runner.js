@@ -9,7 +9,7 @@
 // If the database already has that seq, the runner starts a new loop from the database.
 //
 // Events (all carry matchId):
-//   'ball'       { seq, ...ball, score }   right after the ball is saved
+//   'ball'       { seq, ...ball, score, bowledAt }   right after the ball is saved
 //   'over_end'   { seq, loop, innings, over, runs, complete }
 //   'innings_end', 'match_end', 'loop_start'
 //
@@ -201,6 +201,7 @@ class MatchRunner extends EventEmitter {
   }
 
   async bowlOne() {
+    const bowledAt = Date.now(); // lets the load test time a ball all the way, saving it included
     const { ball, score, state, events } = bowl(this.ctx, this.state, this.rng);
     const seq = this.seq + 1;
     const matchEnd = events.find((e) => e.type === 'match_end');
@@ -220,7 +221,7 @@ class MatchRunner extends EventEmitter {
     // The ball is in the database, so it's safe to keep the new state and announce it.
     this.seq = seq;
     this.state = state;
-    this.emit('ball', { matchId: this.matchId, seq, ...ball, score });
+    this.emit('ball', { matchId: this.matchId, seq, ...ball, score, bowledAt });
     for (const e of events) this.emit(e.type, { matchId: this.matchId, seq, ...e });
   }
 
