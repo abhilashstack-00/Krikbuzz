@@ -103,10 +103,12 @@ describe('Predictions', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () 
     const first = await predict(early, 'mid');
     assert.equal(first.status, 201);
     assert.deepEqual(first.json.prediction, { innings: 1, over: 0, bucket: 'mid', points: null, status: 'waiting' });
-    assert.equal((await predict(late, 'mid', { innings: 1, over: 1 })).status, 409, 'too early');
+    const tooEarly = await predict(late, 'mid', { innings: 1, over: 1 });
+    assert.deepEqual([tooEarly.status, tooEarly.json.error], [409, 'That over is not open yet']);
 
     await runner.bowlOne();
-    assert.equal((await predict(late, 'mid', { innings: 1, over: 0 })).status, 409, 'locked');
+    const tooLate = await predict(late, 'mid', { innings: 1, over: 0 });
+    assert.deepEqual([tooLate.status, tooLate.json.error], [409, 'Too late for that over']);
     await finishOver();
     assert.deepEqual(await nextOver(), { innings: 1, over: 1 });
     assert.equal((await predict(late, 'mid')).status, 201, 'still open between the two overs');

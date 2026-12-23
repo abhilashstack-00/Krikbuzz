@@ -41,10 +41,9 @@ function predictionRoutes({ pool, auth }) {
     // ball hadn't been announced when the fan sent this.
     const match = await currentMatch(matchId);
     const open = match.nextOver;
-    if (!open) throw new HttpError(409, 'There is no over left to predict in this match');
-    if (open.innings !== innings || open.over !== over) {
-      throw new HttpError(409, 'That over is not open. You can only predict the next one, until its first ball.');
-    }
+    const isTooLate = !open || innings < open.innings || (innings === open.innings && over < open.over);
+    if (isTooLate) throw new HttpError(409, 'Too late for that over');
+    if (innings !== open.innings || over !== open.over) throw new HttpError(409, 'That over is not open yet');
 
     // The loop comes from the server, because the client doesn't know there is one. The table
     // allows one row per fan and over, so of two requests at once only the first gets a row.
