@@ -80,11 +80,12 @@ The page gets every ball over a WebSocket on `/ws`. Watching needs no login. Eac
 
 | Type | When | What's in it |
 |---|---|---|
-| `snapshot` | first, for a new visitor | The match and every ball of the current loop |
-| `replay` | first, for someone coming back | The match and only the balls they missed |
+| `snapshot` | first, for a new visitor | The match, every ball of the current loop and the leaderboard |
+| `replay` | first, for someone coming back | The same, but only the balls they missed |
 | `ball` | as soon as a ball is saved | The ball, its `seq` and the score |
 | `commentary` | after its ball | The text for the ball with that `seq`. It's a message of its own so that slow commentary can't hold up the score. |
 | `over_end`, `innings_end`, `match_end`, `loop_start` | when they happen | The over's runs, the innings total, the result, or the next toss |
+| `leaderboard` | after each full over | The 20 fans with the most points. Your own rank isn't in it, because everyone gets the same message. `GET /api/leaderboard` has that. |
 | `heartbeat` | every 10 s | Only the match id. It tells the page that the connection still works. |
 
 Every ball has a number, its `seq`, that goes up by one and never resets. That's what makes it possible to catch up. When a phone loses its signal, the page keeps the last score, says "Reconnecting" and tries again every few seconds. It connects to `/ws?lastSeq=123`, where 123 is the last ball it has, and the server does this:

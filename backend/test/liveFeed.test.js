@@ -15,6 +15,7 @@ const { createLiveFeed } = require('../src/realtime/liveFeed');
 const { MatchRunner } = require('../src/sim/runner');
 const { loadContext } = require('../src/seed');
 const { mulberry32 } = require('../src/cricket/rng');
+const { pointsFor } = require('../src/cricket/predictions.mjs');
 const { buildScorecard } = require('../src/cricket/scorecard.mjs');
 const { fromRow } = require('../src/db/balls');
 
@@ -150,9 +151,12 @@ describe('Live feed', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () =>
   test('balls bowled while the server is reading the missed ones are not lost or doubled', async () => {
     const last = latestSeq();
     await bowl(3);
-    // This pool bowls a ball just before and just after every read, the worst moments for one.
+    // This pool bowls a ball just before and just after every read, the worst moments for one. Not
+    // for the leaderboard, because the server also reads that when an over ends, and then two
+    // balls would be bowled at once.
     const busyPool = {
       query: async (sql, params) => {
+        if (sql.includes('FROM predictions')) return pool.query(sql, params);
         await bowl(1);
         const result = await pool.query(sql, params);
         await bowl(1);
@@ -220,6 +224,56 @@ describe('Live feed', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () =>
     assert.ok(Math.max(...delays) < 1000, `the slowest took ${Math.max(...delays)} ms`);
   });
 
+  // Bowls until an over is finished, and returns the engine's summary of it.
+  async function finishOver() {
+    let summary;
+    runner.once('over_end', (e) => { summary = e; });
+    while (!summary) await bowl(1);
+    return summary;
+  }
+
+  test('the leaderboard comes with the match, and again after each full over', async () => {
+    await runner.restartFromDatabase('Abandoned: test run');
+    await pool.query('DELETE FROM predictions');
+    const { rows: [fan] } = await pool.query(
+      `INSERT INTO predictions (user_id, match_id, loop, innings, over_no, bucket)
+       SELECT id, 'demo', $1, 1, 0, 'mid' FROM users WHERE role = 'fan' LIMIT 1
+       RETURNING user_id AS id, (SELECT name FROM users WHERE id = user_id) AS name`,
+      [runner.snapshot().loop]
+    );
+    const { socket, messages } = await watch();
+    assert.deepEqual(messages[0].leaderboard, []);
+
+    const { runs } = await finishOver();
+    const news = () => messages.filter((m) => m.type === 'leaderboard');
+    await waitFor(() => news().length > 0, 'the new leaderboard');
+    const top = [{ rank: 1, userId: Number(fan.id), name: fan.name, points: pointsFor('mid', runs) }];
+    assert.deepEqual(news().map((m) => m.top), [top]);
+    const late = await watch();
+    assert.deepEqual(late.messages[0].leaderboard, top);
+    socket.close();
+    late.socket.close();
+  });
+
+  test('a leaderboard that cannot be read does not stop the match', async (t) => {
+    let broken = false;
+    t.after(() => { broken = false; });
+    const flakyPool = {
+      query: async (sql, params) => {
+        if (broken && sql.includes('FROM predictions')) throw new Error('the database is too busy');
+        return pool.query(sql, params);
+      },
+    };
+    const flaky = await serve({ pool: flakyPool });
+    const { socket, messages } = await watch('', { url: flaky.url });
+    broken = true;
+    await finishOver();
+    await bowl(1);
+    await waitFor(() => seqs(messages).at(-1) === latestSeq(), 'the next ball');
+    assert.ok(!messages.some((m) => m.type === 'leaderboard'));
+    socket.close();
+  });
+
   test('a client that sends rubbish is cut off, and everyone else carries on', async (t) => {
     // The test runner hides a crash that another connection's message causes, so look for one.
     const crashes = [];
@@ -266,7 +320,7 @@ describe('Live feed', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () =>
     await once(stopping.server, 'close', { signal: AbortSignal.timeout(4000) });
   });
 
-  test('the page has the whole match after losing its connection again and again', async () => {
+  test('the page has the whole match after losing its connection again and again', async (t) => {
     const { connect } = await import('../../frontend/src/live/connection.js');
     const { applyMessage } = await import('../../frontend/src/live/matchState.js');
     const cable = await createCable(main.port);
@@ -281,6 +335,8 @@ describe('Live feed', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () =>
       },
       onStatus: (next) => { status = next; },
     });
+    // Even when this test fails. The page never gives up, so it would keep the tests running.
+    t.after(() => { page.close(); cable.remove(); });
     for (let i = 0; i < 6; i += 1) {
       await waitFor(() => status === 'live', 'the page to be live');
       await bowl(2);
@@ -297,7 +353,5 @@ describe('Live feed', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () =>
     assert.deepEqual(match.balls.map((b) => b.seq), rows.map((r) => Number(r.seq)));
     assert.deepEqual(buildScorecard(match.balls), buildScorecard(rows.map(fromRow)), 'the page and the server agree on the score');
     assert.ok(match.balls.every((b) => b.commentary));
-    page.close();
-    cable.remove();
   });
 });

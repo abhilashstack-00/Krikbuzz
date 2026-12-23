@@ -4,8 +4,9 @@
 // /ws?lastSeq=123, where 123 is the last ball they have. The first message they get is
 //   'snapshot'   the match and every ball of the current loop, for a new visitor
 //   'replay'     the match and only the balls after lastSeq, for someone coming back
-// After that they get each message as it happens: 'ball', 'commentary', 'over_end',
-// 'innings_end', 'match_end' and 'loop_start', plus a 'heartbeat' every 10 s.
+// Both also have the leaderboard. After that they get each message as it happens: 'ball',
+// 'commentary', 'over_end', 'innings_end', 'match_end' and 'loop_start', a new 'leaderboard'
+// after every full over, and a 'heartbeat' every 10 s.
 //
 // Balls keep coming while the server is reading the missed ones from the database, so it
 // catches a client up in this order:
@@ -19,6 +20,7 @@ const { WebSocketServer } = require('ws');
 const { describeBall } = require('../cricket/format');
 const { fromRow } = require('../db/balls');
 const { loadMatch, matchFacts } = require('../db/matches');
+const { topFans } = require('../db/predictions');
 
 // More than a whole loop (about 250 balls), so anyone who comes back during the same match
 // gets a replay. For someone away longer, the current match is more use than all they missed.
@@ -63,11 +65,13 @@ function createLiveFeed({ server, pool, runner, heartbeatMs = 10000 }) {
     const match = await loadMatch(pool, matchId);
     const latestSeq = Number(match.m.last_seq);
     const missed = lastSeq === null ? null : await missedBalls(lastSeq, latestSeq);
+    const leaderboard = await topFans(pool);
     client.socket.send(JSON.stringify({
       type: missed ? 'replay' : 'snapshot',
       seq: latestSeq,
       match: { ...matchFacts(match), players: names },
       balls: (missed ?? match.balls).map((b) => ({ ...b, commentary: b.commentary ?? describeBall(ctx, b) })),
+      leaderboard,
     }));
 
     client.lastSeq = latestSeq;
@@ -113,6 +117,17 @@ function createLiveFeed({ server, pool, runner, heartbeatMs = 10000 }) {
   for (const type of ['over_end', 'innings_end', 'match_end', 'loop_start']) {
     runner.on(type, (event) => broadcast(type, event));
   }
+  // The points are saved together with the over's last ball, so they already count here.
+  runner.on('over_end', async ({ seq, complete }) => {
+    if (!complete) return; // nobody gets points for an over the innings cut short
+    try {
+      broadcast('leaderboard', { matchId, seq, top: await topFans(pool) });
+    } catch (err) {
+      // Nothing waits for this listener, so an error that got out would stop the server. The next
+      // over sends the whole leaderboard again.
+      console.error('[ws] could not read the leaderboard:', err.message);
+    }
+  });
 
   // Each side has to notice when the other has gone, because a phone that loses its signal
   // doesn't say goodbye. Browsers answer a ping by themselves, so a client that has missed
