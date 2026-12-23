@@ -18,16 +18,9 @@ const { mulberry32 } = require('../src/cricket/rng');
 const { pointsFor } = require('../src/cricket/predictions.mjs');
 const { buildScorecard } = require('../src/cricket/scorecard.mjs');
 const { fromRow } = require('../src/db/balls');
+const { waitFor, watchFeed } = require('./helpers');
 
 const DB_URL = process.env.TEST_DATABASE_URL;
-
-async function waitFor(condition, what) {
-  const deadline = Date.now() + 5000;
-  while (!condition()) {
-    assert.ok(Date.now() < deadline, `timed out waiting for ${what}`);
-    await sleep(5);
-  }
-}
 
 // Every ball in a list of messages, in the order it arrived, as seq numbers.
 const seqs = (messages) => messages.flatMap((m) => (m.type === 'ball' ? [m.seq] : (m.balls ?? []).map((b) => b.seq)));
@@ -75,14 +68,7 @@ describe('Live feed', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () =>
     return { server, feed, port, url: `ws://127.0.0.1:${port}/ws` };
   }
 
-  // Connects a client that keeps everything it's sent.
-  async function watch(query = '', { url = main.url, ...options } = {}) {
-    const socket = new WebSocket(url + query, options);
-    const messages = [];
-    socket.on('message', (data) => messages.push(JSON.parse(data)));
-    await waitFor(() => messages.length > 0, 'the first message');
-    return { socket, messages };
-  }
+  const watch = (query = '', { url = main.url, ...options } = {}) => watchFeed(url + query, options);
 
   before(async () => {
     pool = new Pool({ connectionString: DB_URL, max: 5 });

@@ -4,7 +4,6 @@
 require('../src/env');
 const { describe, test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
-const jwt = require('jsonwebtoken');
 const { Pool } = require('pg');
 const { setup } = require('../src/db/setup');
 const { createApp } = require('../src/app');
@@ -12,7 +11,7 @@ const { MatchRunner } = require('../src/sim/runner');
 const { loadContext } = require('../src/seed');
 const { mulberry32 } = require('../src/cricket/rng');
 const { BUCKETS, pointsFor } = require('../src/cricket/predictions.mjs');
-const { JWT_SECRET, serve } = require('./helpers');
+const { JWT_SECRET, serve, newFan: addFan } = require('./helpers');
 
 const DB_URL = process.env.TEST_DATABASE_URL;
 
@@ -31,17 +30,7 @@ describe('Predictions', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () 
   let api;
   let loseNextScore = false; // makes the database "go away" while it saves the next over's points
 
-  // Straight into the database, because hashing a password for each fan would be slow.
-  let fansMade = 0;
-  async function newFan() {
-    fansMade += 1;
-    const { rows: [{ id }] } = await pool.query(
-      "INSERT INTO users (email, password_hash, name) VALUES ($1, 'none', $2) RETURNING id",
-      [`fan${fansMade}@prediction-test.local`, `Fan ${fansMade}`]
-    );
-    return { id: Number(id), name: `Fan ${fansMade}`, token: jwt.sign({ sub: id }, JWT_SECRET) };
-  }
-
+  const newFan = () => addFan(pool, 'prediction-test.local');
   const nextOver = async () => (await api.call('GET', '/api/matches')).json.matches.find((m) => m.id === 'demo').nextOver;
   const predict = async (fan, bucket, over) => (
     api.call('POST', '/api/predictions', { token: fan.token, body: { matchId: 'demo', bucket, ...(over ?? await nextOver()) } })
