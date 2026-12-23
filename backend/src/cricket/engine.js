@@ -8,8 +8,7 @@
 // dismisses the striker, the new batter always takes strike, and a tie has no super over.
 
 const { pickWeighted } = require('./rng');
-
-const MAX_WICKETS = 10;
+const { MAX_WICKETS } = require('./scorecard.mjs');
 
 // How the odds shift in each part of an innings.
 const PHASE_MULTIPLIERS = {
@@ -222,4 +221,4 @@ function bowl(ctx, state, rng) {
   return { ball, score, state: s, events };
 }
 
-module.exports = { buildContext, newMatchState, bowl, deliveryWeights, phaseOf, MAX_WICKETS };
+module.exports = { buildContext, newMatchState, bowl, deliveryWeights, phaseOf };

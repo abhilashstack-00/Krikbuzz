@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadContext, readSeed } = require('../src/seed');
 const { buildContext, newMatchState, bowl } = require('../src/cricket/engine');
-const { buildScorecard } = require('../src/cricket/scorecard');
+const { buildScorecard } = require('../src/cricket/scorecard.mjs');
 const { mulberry32 } = require('../src/cricket/rng');
 
 const ctx = loadContext();

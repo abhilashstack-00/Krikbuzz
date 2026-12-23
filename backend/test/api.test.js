@@ -12,7 +12,7 @@ const { createApp } = require('../src/app');
 const { MatchRunner } = require('../src/sim/runner');
 const { loadContext, readSeed } = require('../src/seed');
 const { mulberry32 } = require('../src/cricket/rng');
-const { oversText } = require('../src/cricket/scorecard');
+const { oversText } = require('../src/cricket/scorecard.mjs');
 
 const DB_URL = process.env.TEST_DATABASE_URL;
 const JWT_SECRET = 'a-test-secret-that-is-longer-than-32-characters';

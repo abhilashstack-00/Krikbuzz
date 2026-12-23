@@ -2,9 +2,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadContext } = require('../src/seed');
 const { newMatchState, bowl } = require('../src/cricket/engine');
-const { buildScorecard, oversText } = require('../src/cricket/scorecard');
+const { buildScorecard, oversText } = require('../src/cricket/scorecard.mjs');
 const { mulberry32 } = require('../src/cricket/rng');
-const { currentScore, nextOver } = require('../src/cricket/live');
+const { currentScore, nextOver } = require('../src/cricket/live.mjs');
 
 const ctx = loadContext();
 const OVERS = ctx.oversPerInnings;

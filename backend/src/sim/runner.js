@@ -245,7 +245,7 @@ if (require.main === module) {
   const pool = require('../db/pool');
   const { loadContext } = require('../seed');
   const { describeBall } = require('../cricket/format');
-  const { oversText } = require('../cricket/scorecard');
+  const { oversText } = require('../cricket/scorecard.mjs');
 
   const ctx = loadContext();
   const runner = new MatchRunner({ pool, ctx });

@@ -5,8 +5,8 @@
 // server happens to be running the simulator.
 
 const express = require('express');
-const { buildScorecard } = require('../cricket/scorecard');
-const { currentScore, nextOver } = require('../cricket/live');
+const { buildScorecard } = require('../cricket/scorecard.mjs');
+const { currentScore, nextOver } = require('../cricket/live.mjs');
 const { fromRow } = require('../db/balls');
 const { HttpError } = require('../http/errors');
 

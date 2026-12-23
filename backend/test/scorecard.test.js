@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { buildScorecard, oversText } = require('../src/cricket/scorecard');
+const { buildScorecard, oversText } = require('../src/cricket/scorecard.mjs');
 
 // A hand-written over, so each rule is checked against a known answer.
 const base = { loop: 1, innings: 1, over: 0, battingTeam: 'ccy', striker: 'A', nonStriker: 'B', bowler: 'X', batRuns: 0, extras: 0, extraType: null, isLegal: true, wicketKind: null, dismissed: null };

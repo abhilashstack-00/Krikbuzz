@@ -3,8 +3,14 @@
 //
 // A wide doesn't count as a ball faced by the batter, but a no-ball does. Both go against
 // the bowler and neither is a legal ball. A run-out doesn't count as the bowler's wicket.
+//
+// The website imports this file too, and runs it on the balls it has received. Both sides
+// use the same rules, so a phone and the API can't show different scores. That's why it is
+// an ES module (.mjs): browsers can't load the require() style the rest of the server uses.
 
-const oversText = (legalBalls) => `${Math.floor(legalBalls / 6)}.${legalBalls % 6}`;
+export const MAX_WICKETS = 10;
+
+export const oversText = (legalBalls) => `${Math.floor(legalBalls / 6)}.${legalBalls % 6}`;
 
 function newInnings(number, battingTeam) {
   return {
@@ -29,7 +35,7 @@ function getOrAdd(map, id, make) {
 }
 
 // balls: one loop's balls (any order; they are sorted by seq). Returns an array of innings.
-function buildScorecard(balls) {
+export function buildScorecard(balls) {
   const innings = new Map();
   for (const b of [...balls].sort((x, y) => x.seq - y.seq)) {
     const inn = getOrAdd(innings, b.innings, (number) => newInnings(number, b.battingTeam));
@@ -75,5 +81,3 @@ function buildScorecard(balls) {
       })),
     }));
 }
-
-module.exports = { buildScorecard, oversText };

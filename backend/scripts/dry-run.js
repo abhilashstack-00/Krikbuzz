@@ -7,7 +7,7 @@
 
 const { loadContext } = require('../src/seed');
 const { newMatchState, bowl } = require('../src/cricket/engine');
-const { buildScorecard } = require('../src/cricket/scorecard');
+const { buildScorecard } = require('../src/cricket/scorecard.mjs');
 const { describeBall } = require('../src/cricket/format');
 const { mulberry32 } = require('../src/cricket/rng');
 
