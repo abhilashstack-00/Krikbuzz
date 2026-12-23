@@ -117,6 +117,12 @@ describe('HTTP API', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () => 
     assert.equal((await call('POST', '/api/auth/register', { body: { ...body, email: 'TWICE@api-test.local' } })).status, 409);
   });
 
+  test('register refuses an abusive name, because every fan sees it', async () => {
+    const signUp = async (name) => (await call('POST', '/api/auth/register', { body: { name, email: 'name@api-test.local', password: 'long enough' } })).status;
+    assert.equal(await signUp('Bhosdike'), 422);
+    assert.equal(await signUp('Bhuvan'), 201);
+  });
+
   test('register refuses a bad email, a short password and a missing name', async () => {
     const good = { email: 'checks@api-test.local', password: 'long enough', name: 'Checks' };
     for (const bad of [{ email: 'not-an-email' }, { password: 'short' }, { name: '' }]) {

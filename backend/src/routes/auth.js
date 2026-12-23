@@ -9,6 +9,7 @@ const bcrypt = require('bcrypt');
 const { publicUser } = require('../http/auth');
 const { HttpError } = require('../http/errors');
 const { rateLimit } = require('../http/rateLimit');
+const { hasAbuse } = require('../moderation/wordFilter');
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Login checks the password against this when the email is unknown. That way a wrong email
@@ -31,6 +32,7 @@ function authRoutes({ pool, auth, rateLimits }) {
     // bcrypt only looks at the first 72 bytes, so longer passwords are refused.
     if (password.length < 8 || Buffer.byteLength(password) > 72) throw new HttpError(400, 'Passwords must be 8 to 72 characters long');
     if (!name || name.length > 60) throw new HttpError(400, 'Enter a name of up to 60 characters');
+    if (hasAbuse(name)) throw new HttpError(422, 'Choose another name. Other fans will see it.');
 
     const hash = await bcrypt.hash(password, 10);
     // The role never comes from the request: every new account is a fan.
