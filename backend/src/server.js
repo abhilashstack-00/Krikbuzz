@@ -1,9 +1,11 @@
-// Starts Krikbuzz Live in one process: the HTTP API, the live feed and the match simulator.
+// Starts Krikbuzz Live in one process: the website, the HTTP API, the live feed and the match
+// simulator.
 //
 //   npm start
 
 require('./env');
 const http = require('node:http');
+const path = require('node:path');
 const pool = require('./db/pool');
 const { loadContext } = require('./seed');
 const { MatchRunner } = require('./sim/runner');
@@ -12,7 +14,13 @@ const { createLiveFeed } = require('./realtime/liveFeed');
 
 const port = Number(process.env.PORT) || 4000;
 const runner = new MatchRunner({ pool, ctx: loadContext() });
-const app = createApp({ pool, runner, jwtSecret: process.env.JWT_SECRET, trustProxy: process.env.TRUST_PROXY === '1' });
+const app = createApp({
+  pool,
+  runner,
+  jwtSecret: process.env.JWT_SECRET,
+  trustProxy: process.env.TRUST_PROXY === '1',
+  siteDir: path.join(__dirname, '../../frontend/dist'), // made by npm run build
+});
 
 // A plain Node HTTP server around the app, so the live feed can share its port.
 const server = http.createServer(app);

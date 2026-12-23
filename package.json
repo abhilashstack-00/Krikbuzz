@@ -1,10 +1,13 @@
 {
   "name": "krikbuzz",
   "private": true,
+  "description": "Krikbuzz Live: the server in backend/ and the site in frontend/",
   "workspaces": [
-    "backend"
+    "backend",
+    "frontend"
   ],
   "scripts": {
+    "build": "npm run build -w frontend",
     "start": "node backend/src/server.js",
     "db:setup": "node backend/src/db/setup.js",
     "test": "npm test --workspaces"

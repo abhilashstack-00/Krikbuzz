@@ -1,0 +1,227 @@
+/* The look comes from hand-operated scoreboards: a painted board, white tin plates hung on
+   hooks, and a plain light area for the scorer's notes. The board wears the colours of the side
+   that's batting, which App.jsx passes in as --team. */
+
+:root {
+  --team: #4a5a63; /* until the first message says who's batting */
+  --plate: #fbfcfa;
+  --ink: #16222a;
+  --ink-soft: #51616a;
+  --paper: #edf1f3;
+  --line: #cbd5da;
+  --marigold: #f5b81f; /* fours and sixes */
+  --wicket: #c2222e;
+
+  font-family: 'Anek Latin Variable', system-ui, sans-serif;
+  font-size: 100%;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+* { box-sizing: border-box; }
+body, h1, h2, h3, p, ol { margin: 0; padding: 0; }
+h1, h2, h3 { font-size: 1rem; }
+ol { list-style: none; }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The board */
+
+.board {
+  background: #22313a;
+  background: color-mix(in oklab, var(--team) 58%, #04090c);
+  color: #fff;
+  padding: max(0.875rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) 1.25rem max(1rem, env(safe-area-inset-left));
+  transition: background-color 0.6s;
+}
+
+.board header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.25rem;
+}
+.board h1 { font-weight: 600; }
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+}
+.status::before {
+  content: '';
+  width: 0.6rem;
+  height: 0.6rem;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+.status-live::before { background: currentColor; }
+.status-reconnecting { color: var(--marigold); }
+
+.board h2 {
+  font-size: 1.5rem;
+  font-weight: 650;
+  line-height: 1.2;
+  margin-bottom: 0.6rem;
+}
+
+/* Runs on the left. Wickets and overs next to it, one above the other. */
+.total { display: flex; gap: 0.875rem; }
+.total > div { display: flex; flex-direction: column; justify-content: space-between; }
+.total p { display: flex; align-items: center; gap: 0.5rem; }
+/* --w is the width of one plate, and everything else about it follows from that. The sizes let
+   a full score like 187/10 (20.0) fit on a 320 px phone. */
+.plates {
+  --w: clamp(1.25rem, 7.3vw - 0.15rem, 1.625rem);
+  display: flex;
+  align-items: flex-end;
+  gap: calc(var(--w) * 0.09);
+  perspective: 30rem;
+}
+.plates-big { --w: clamp(2.5rem, 24vw - 2.1rem, 4.25rem); }
+.plate, .hook {
+  width: var(--w);
+  height: calc(var(--w) * 1.48);
+  border-radius: calc(var(--w) * 0.06);
+  /* the two nails it hangs from */
+  background-image:
+    radial-gradient(circle at 24% 9%, rgb(0 0 0 / 0.45) calc(var(--w) * 0.035), transparent calc(var(--w) * 0.045)),
+    radial-gradient(circle at 76% 9%, rgb(0 0 0 / 0.45) calc(var(--w) * 0.035), transparent calc(var(--w) * 0.045));
+}
+.hook { background-color: rgb(0 0 0 / 0.2); }
+.plate {
+  display: grid;
+  place-items: center;
+  padding-top: calc(var(--w) * 0.2);
+  background-color: var(--plate);
+  color: var(--ink);
+  font-size: calc(var(--w) * 1.42);
+  font-weight: 700;
+  font-stretch: 80%;
+  line-height: 1;
+  transform-origin: 50% 0;
+  animation: hang 0.45s cubic-bezier(0.3, 1.5, 0.55, 1);
+}
+@keyframes hang {
+  from { transform: rotateX(-85deg); }
+}
+
+.situation { margin-top: 1.1rem; }
+.headline {
+  font-size: 1.375rem;
+  font-weight: 650;
+  line-height: 1.2;
+  margin-bottom: 0.2rem;
+}
+
+.this-over {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin-top: 1.1rem;
+}
+.this-over h3 { font-weight: 400; }
+.this-over ol {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+/* One ball, on the board and in the feed */
+.ball {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.875rem;
+  height: 1.875rem;
+  padding-top: 0.1rem;
+  border-radius: 50%;
+  background: var(--plate);
+  color: var(--ink);
+  font-weight: 700;
+  font-stretch: 85%;
+  line-height: 1;
+}
+.ball-dot { font-size: 1.625rem; }
+.ball-boundary { background: var(--marigold); }
+.ball-wicket { background: var(--wicket); color: #fff; }
+.ball-to-come { background: rgb(0 0 0 / 0.2); }
+
+.crease {
+  width: 100%;
+  min-height: 4.8rem; /* three rows, so the feed doesn't jump when the first ball is bowled */
+  margin-top: 1.1rem;
+  border-collapse: collapse;
+}
+.crease th { text-align: left; font-weight: 400; padding: 0.1rem 0; }
+.crease td { text-align: right; }
+.crease b { font-weight: 700; }
+.is-out { opacity: 0.7; }
+/* A lamp next to the batter who faces the next ball */
+.on-strike {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-left: 0.4rem;
+  border-radius: 50%;
+  background: var(--marigold);
+  vertical-align: 0.08rem;
+}
+
+/* The feed */
+
+.feed {
+  padding: 1.25rem max(1rem, env(safe-area-inset-right)) 3rem max(1rem, env(safe-area-inset-left));
+  max-width: 44rem;
+}
+.feed h2 { font-weight: 650; margin-bottom: 0.5rem; }
+
+.feed-ball {
+  display: grid;
+  grid-template-columns: 2.875rem auto 1fr;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.3rem 0;
+}
+.feed-number { color: var(--ink-soft); }
+/* The ball that has just been bowled */
+.feed li:first-child.feed-ball { font-size: 1.25rem; font-weight: 600; line-height: 1.25; padding-bottom: 0.6rem; }
+
+.feed-over, .feed-innings {
+  margin: 0.5rem 0;
+  padding: 0.5rem 0;
+  border-block: 1px solid var(--line);
+  color: var(--ink-soft);
+}
+.feed-innings { color: var(--ink); font-size: 1.25rem; font-weight: 650; }
+
+/* With room for both, the board stays put on the left while the feed scrolls. The board needs
+   32rem for its plates, and the feed about as much as it gets on a phone. */
+@media (min-width: 60rem) {
+  .screen {
+    display: grid;
+    grid-template-columns: minmax(32rem, 2fr) 3fr;
+    align-items: start;
+  }
+  .board { position: sticky; top: 0; min-height: 100dvh; padding: 1.5rem 2rem; }
+  .plates { --w: 2rem; }
+  .plates-big { --w: 5rem; }
+  .total { gap: 1.25rem; }
+  .feed { padding: 1.5rem 2.5rem 3rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plate { animation: none; }
+  .board { transition: none; }
+}

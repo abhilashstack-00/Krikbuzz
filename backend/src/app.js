@@ -1,7 +1,8 @@
-// The HTTP API. createApp() is handed everything it needs (the database pool, the match
-// runner, the JWT secret), so the tests can build one against a test database without
-// starting the simulator or using the real port.
+// The HTTP API and the website's files. createApp() is handed everything it needs (the database
+// pool, the match runner, the JWT secret), so the tests can build one against a test database
+// without starting the simulator or using the real port.
 
+const path = require('node:path');
 const express = require('express');
 const { createAuth } = require('./http/auth');
 const { HttpError } = require('./http/errors');
@@ -9,7 +10,7 @@ const { authRoutes } = require('./routes/auth');
 const { matchRoutes } = require('./routes/matches');
 const { adminRoutes } = require('./routes/admin');
 
-function createApp({ pool, runner = null, jwtSecret, trustProxy = false, rateLimits = {} }) {
+function createApp({ pool, runner = null, jwtSecret, trustProxy = false, rateLimits = {}, siteDir = null }) {
   const auth = createAuth({ pool, jwtSecret });
   const app = express();
   app.disable('x-powered-by');
@@ -44,6 +45,12 @@ function createApp({ pool, runner = null, jwtSecret, trustProxy = false, rateLim
   app.use('/api/matches', matchRoutes({ pool }));
   app.use('/api/admin', adminRoutes({ runner, auth }));
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
+  if (siteDir) {
+    // The build puts a hash of each file's content in its name, so a browser can keep anything
+    // in assets/ for good. It checks index.html every time, and that names the newest files.
+    app.use('/assets', express.static(path.join(siteDir, 'assets'), { immutable: true, maxAge: '1y' }));
+    app.use(express.static(siteDir));
+  }
   app.use(sendError);
   return app;
 }

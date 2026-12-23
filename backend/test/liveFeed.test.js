@@ -15,6 +15,8 @@ const { createLiveFeed } = require('../src/realtime/liveFeed');
 const { MatchRunner } = require('../src/sim/runner');
 const { loadContext } = require('../src/seed');
 const { mulberry32 } = require('../src/cricket/rng');
+const { buildScorecard } = require('../src/cricket/scorecard.mjs');
+const { fromRow } = require('../src/db/balls');
 
 const DB_URL = process.env.TEST_DATABASE_URL;
 
@@ -29,6 +31,23 @@ async function waitFor(condition, what) {
 // Every ball in a list of messages, in the order it arrived, as seq numbers.
 const seqs = (messages) => messages.flatMap((m) => (m.type === 'ball' ? [m.seq] : (m.balls ?? []).map((b) => b.seq)));
 const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+// A cable between the page and the server that a test can cut, like a phone losing its signal.
+async function createCable(port) {
+  const ends = new Set();
+  const cable = net.createServer((near) => {
+    const far = net.connect(port, '127.0.0.1');
+    for (const end of [near, far]) {
+      ends.add(end);
+      end.on('error', () => {});
+      end.on('close', () => { ends.delete(end); near.destroy(); far.destroy(); });
+    }
+    near.pipe(far).pipe(near);
+  }).listen(0, '127.0.0.1');
+  await once(cable, 'listening');
+  const cut = () => { for (const end of ends) end.destroy(); };
+  return { port: cable.address().port, cut, remove: () => { cable.close(); cut(); } };
+}
 
 describe('Live feed', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () => {
   let pool;
@@ -245,5 +264,40 @@ describe('Live feed', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () =>
     stopping.server.close();
     assert.equal((await told)[0], 1012, 'the reason is "service restart"');
     await once(stopping.server, 'close', { signal: AbortSignal.timeout(4000) });
+  });
+
+  test('the page has the whole match after losing its connection again and again', async () => {
+    const { connect } = await import('../../frontend/src/live/connection.js');
+    const { applyMessage } = await import('../../frontend/src/live/matchState.js');
+    const cable = await createCable(main.port);
+    const catchUps = [];
+    let match = null;
+    let status;
+    const page = connect({
+      url: `ws://127.0.0.1:${cable.port}/ws`,
+      onMessage: (message) => {
+        if (message.type === 'snapshot' || message.type === 'replay') catchUps.push(message.type);
+        match = applyMessage(match, message);
+      },
+      onStatus: (next) => { status = next; },
+    });
+    for (let i = 0; i < 6; i += 1) {
+      await waitFor(() => status === 'live', 'the page to be live');
+      await bowl(2);
+      cable.cut();
+      await waitFor(() => status === 'reconnecting', 'the page to notice');
+      await bowl(4);
+      page.retryNow(); // what the page does when the browser says it's back online
+      await bowl(2);
+    }
+    await waitFor(() => match.balls.at(-1)?.seq === latestSeq(), 'the newest ball');
+    assert.deepEqual(catchUps, ['snapshot', 'replay', 'replay', 'replay', 'replay', 'replay', 'replay']);
+
+    const { rows } = await pool.query("SELECT * FROM balls WHERE match_id = 'demo' AND loop = $1 ORDER BY seq", [runner.snapshot().loop]);
+    assert.deepEqual(match.balls.map((b) => b.seq), rows.map((r) => Number(r.seq)));
+    assert.deepEqual(buildScorecard(match.balls), buildScorecard(rows.map(fromRow)), 'the page and the server agree on the score');
+    assert.ok(match.balls.every((b) => b.commentary));
+    page.close();
+    cable.remove();
   });
 });

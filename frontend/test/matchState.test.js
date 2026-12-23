@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { applyMessage } from '../src/live/matchState.js';
+
+const facts = (loop, more) => ({ id: 'demo', loop, battingFirst: 'ccy', result: null, ...more });
+const ball = (seq, loop = 4) => ({ type: 'ball', seq, loop });
+const play = (...messages) => messages.reduce(applyMessage, null);
+const seqs = (match) => match.balls.map((b) => b.seq);
+
+const start = { type: 'snapshot', seq: 11, match: facts(4), balls: [ball(10), ball(11)] };
+const nextToss = { type: 'loop_start', seq: 11, loop: 5, tossWinner: 'hhk', tossDecision: 'bowl', battingFirst: 'ccy' };
+
+test('live balls are added to the snapshot, and their commentary comes later', () => {
+  const match = play(start, ball(12), ball(13), { type: 'commentary', seq: 12, text: 'Four!' });
+  assert.deepEqual(seqs(match), [10, 11, 12, 13]);
+  assert.deepEqual(match.balls.map((b) => b.commentary), [undefined, undefined, 'Four!', undefined]);
+});
+
+test('a replay fills the gap', () => {
+  const match = play(start, { type: 'replay', seq: 13, match: facts(4), balls: [ball(12), ball(13)] });
+  assert.deepEqual(seqs(match), [10, 11, 12, 13]);
+});
+
+test('a replay that runs into the next match keeps only the new balls', () => {
+  const match = play(start, { type: 'replay', seq: 13, match: facts(5), balls: [ball(12), ball(13, 5)] });
+  assert.equal(match.loop, 5);
+  assert.deepEqual(seqs(match), [13]);
+});
+
+test('a new match clears the last one', () => {
+  const match = play(start, { type: 'match_end', loop: 4, result: { text: 'Match tied' } }, nextToss);
+  assert.deepEqual(match, {
+    id: 'demo', loop: 5, battingFirst: 'ccy', result: null, toss: { winner: 'hhk', decision: 'bowl' }, balls: [],
+  });
+});
+
+test('late news about something a replay already covered changes nothing', () => {
+  const match = play(start, { type: 'replay', seq: 12, match: facts(5), balls: [ball(12, 5)] });
+  assert.equal(applyMessage(match, { type: 'match_end', loop: 4, result: { text: 'Match tied' } }), match);
+  assert.equal(applyMessage(match, nextToss), match);
+});
+
+test('the result shows when the match ends', () => {
+  assert.equal(play(start, { type: 'match_end', loop: 4, result: { text: 'Match tied' } }).result, 'Match tied');
+});
