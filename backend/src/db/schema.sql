@@ -101,7 +101,7 @@ CREATE TABLE IF NOT EXISTS predictions (
   innings    SMALLINT NOT NULL CHECK (innings IN (1, 2)),
   over_no    SMALLINT NOT NULL CHECK (over_no >= 0),
   bucket     TEXT NOT NULL CHECK (bucket IN ('low', 'mid', 'high')),
-  points     SMALLINT, -- NULL until the over is scored
+  points     SMALLINT, -- NULL until the over is scored, and for good if the innings ends before it's finished
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (user_id, match_id, loop, innings, over_no)
 );

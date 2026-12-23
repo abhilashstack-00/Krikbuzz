@@ -3,7 +3,8 @@
 // Every ball goes through these steps in this order, so a client never hears about a ball
 // that wasn't saved:
 //   1. the engine works out the next ball (nothing is saved yet)
-//   2. one transaction saves the ball with the next seq and moves matches.last_seq on
+//   2. one transaction saves the ball with the next seq and moves matches.last_seq on. If the
+//      ball finishes an over, it also gives the fans who predicted that over their points
 //   3. after COMMIT, the runner keeps the new state and emits 'ball' for the WebSocket layer
 // If the save fails, the runner throws the new state away and the next tick tries again.
 // If the database already has that seq, the runner starts a new loop from the database.
@@ -20,6 +21,7 @@ const crypto = require('node:crypto');
 const { newMatchState, bowl } = require('../cricket/engine');
 const { mulberry32 } = require('../cricket/rng');
 const { INSERT_BALL, insertParams } = require('../db/balls');
+const { scoreOver } = require('../db/predictions');
 
 const envInt = (name, fallback) => {
   const n = Number.parseInt(process.env[name], 10);
@@ -204,11 +206,13 @@ class MatchRunner extends EventEmitter {
     const bowledAt = Date.now(); // lets the load test time a ball all the way, saving it included
     const { ball, score, state, events } = bowl(this.ctx, this.state, this.rng);
     const seq = this.seq + 1;
+    const fullOver = events.find((e) => e.type === 'over_end' && e.complete);
     const matchEnd = events.find((e) => e.type === 'match_end');
 
     await this.transaction(async (client) => {
       await client.query(INSERT_BALL, insertParams(this.matchId, seq, ball));
       await client.query('UPDATE matches SET last_seq = $2, updated_at = now() WHERE id = $1', [this.matchId, seq]);
+      if (fullOver) await scoreOver(client, this.matchId, fullOver);
       if (matchEnd) {
         await client.query(
           `UPDATE match_loops SET finished_at = now(), winner = $3, result_text = $4 WHERE match_id = $1 AND loop = $2`,

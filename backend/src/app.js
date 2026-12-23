@@ -8,6 +8,8 @@ const { createAuth } = require('./http/auth');
 const { HttpError } = require('./http/errors');
 const { authRoutes } = require('./routes/auth');
 const { matchRoutes } = require('./routes/matches');
+const { predictionRoutes } = require('./routes/predictions');
+const { leaderboardRoutes } = require('./routes/leaderboard');
 const { adminRoutes } = require('./routes/admin');
 
 function createApp({ pool, runner = null, jwtSecret, trustProxy = false, rateLimits = {}, siteDir = null }) {
@@ -43,6 +45,8 @@ function createApp({ pool, runner = null, jwtSecret, trustProxy = false, rateLim
 
   app.use('/api/auth', authRoutes({ pool, auth, rateLimits }));
   app.use('/api/matches', matchRoutes({ pool }));
+  app.use('/api/predictions', predictionRoutes({ pool, auth }));
+  app.use('/api/leaderboard', leaderboardRoutes({ pool, auth }));
   app.use('/api/admin', adminRoutes({ runner, auth }));
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
   if (siteDir) {

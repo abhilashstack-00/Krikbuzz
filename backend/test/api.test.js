@@ -13,36 +13,19 @@ const { MatchRunner } = require('../src/sim/runner');
 const { loadContext, readSeed } = require('../src/seed');
 const { mulberry32 } = require('../src/cricket/rng');
 const { oversText } = require('../src/cricket/scorecard.mjs');
+const { JWT_SECRET, serve } = require('./helpers');
 
 const DB_URL = process.env.TEST_DATABASE_URL;
-const JWT_SECRET = 'a-test-secret-that-is-longer-than-32-characters';
 const { users } = readSeed('users.json');
 const fan = users.find((u) => u.role === 'fan');
 const admin = users.find((u) => u.role === 'admin');
-
-// Starts an app on a free port. Returns its address and a function that stops it.
-async function serve(app) {
-  const server = app.listen(0);
-  await once(server, 'listening');
-  return {
-    base: `http://127.0.0.1:${server.address().port}`,
-    stop: () => { server.close(); server.closeAllConnections(); },
-  };
-}
 
 describe('HTTP API', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () => {
   let pool;
   let runner;
   let api;
 
-  // Sends a request and returns the status, the headers and the parsed JSON body.
-  async function call(method, path, { token, body, rawBody, base = api.base } = {}) {
-    const headers = {};
-    if (token) headers.authorization = `Bearer ${token}`;
-    if (body !== undefined || rawBody !== undefined) headers['content-type'] = 'application/json';
-    const res = await fetch(base + path, { method, headers, body: rawBody ?? (body === undefined ? undefined : JSON.stringify(body)) });
-    return { status: res.status, headers: res.headers, json: await res.json().catch(() => null) };
-  }
+  const call = (...args) => api.call(...args);
   const login = async (u) => (await call('POST', '/api/auth/login', { body: { email: u.email, password: u.password } })).json.token;
 
   before(async () => {
@@ -104,7 +87,7 @@ describe('HTTP API', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () => 
     };
     const busy = await serve(createApp({ pool: busyPool, runner, jwtSecret: JWT_SECRET }));
     try {
-      const { json } = await call('GET', '/api/matches/demo/scorecard', { base: busy.base });
+      const { json } = await busy.call('GET', '/api/matches/demo/scorecard');
       assert.equal(runner.snapshot().lastSeq, s.lastSeq + 1, 'a ball did land');
       assert.equal(json.lastSeq, s.lastSeq);
       assert.deepEqual([json.score.runs, json.score.wickets, json.score.overs], [s.runs, s.wickets, oversText(s.legalBalls)]);
@@ -174,7 +157,7 @@ describe('HTTP API', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () => 
     const strict = await serve(createApp({ pool, runner, jwtSecret: JWT_SECRET, rateLimits: { login: { max: 2 } } }));
     try {
       const sixAtOnce = (password) => Promise.all(Array.from({ length: 6 }, () => (
-        call('POST', '/api/auth/login', { base: strict.base, body: { email: fan.email, password } })
+        strict.call('POST', '/api/auth/login', { body: { email: fan.email, password } })
       )));
       const good = await sixAtOnce(fan.password);
       assert.deepEqual(good.map((r) => r.status), [200, 200, 200, 200, 200, 200]);
@@ -189,8 +172,8 @@ describe('HTTP API', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () => 
   test('the sign-up limit counts accounts, not mistakes in the form', async () => {
     const strict = await serve(createApp({ pool, runner, jwtSecret: JWT_SECRET, rateLimits: { register: { max: 1 } } }));
     try {
-      const signUp = async (email) => (await call('POST', '/api/auth/register', {
-        base: strict.base, body: { email, password: 'long enough', name: 'Limits' },
+      const signUp = async (email) => (await strict.call('POST', '/api/auth/register', {
+        body: { email, password: 'long enough', name: 'Limits' },
       })).status;
       assert.equal(await signUp('typo'), 400);
       assert.equal(await signUp('typo'), 400);

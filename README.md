@@ -4,7 +4,7 @@ A mobile-first live cricket match centre: a simulated match bowls one ball every
 
 Live link: https://krikbuzz-production-cad50ff7.up.railway.app
 
-Work in progress. Done so far: the ball simulator, the live score screen, catching up after a lost connection, and the API with logins. Predictions, chat and the AI come next.
+Work in progress. Done so far: the ball simulator, the live score screen, catching up after a lost connection, and the API with logins, predictions and the leaderboard. The prediction screen, chat and the AI come next.
 
 ## Run it locally
 
@@ -38,7 +38,7 @@ npm run sim:dry -w backend -- --stats  # 500 matches: averages, and how often ea
 
 The load test watches your own server. Add an address to test another one: `npm run load-test -w backend -- https://krikbuzz-production-cad50ff7.up.railway.app`.
 
-The API and live feed tests use a second, throwaway database so they never touch your match data. Without one they're skipped. Create it once with `docker exec krikbuzz-pg createdb -U krikbuzz krikbuzz_test`, then uncomment `TEST_DATABASE_URL` in `backend/.env`.
+The API, prediction and live feed tests use a second, throwaway database so they never touch your match data. Without one they're skipped. Create it once with `docker exec krikbuzz-pg createdb -U krikbuzz krikbuzz_test`, then uncomment `TEST_DATABASE_URL` in `backend/.env`.
 
 ## API
 
@@ -52,11 +52,27 @@ Everything is JSON under `/api`. To call a route that needs a login, send the to
 | `POST /api/auth/register` | anyone | Takes `{ email, password, name }`, makes a fan account and returns `{ token, user }` |
 | `POST /api/auth/login` | anyone | Takes `{ email, password }` and returns `{ token, user }` |
 | `GET /api/auth/me` | logged in | The logged-in user |
+| `POST /api/predictions` | logged in | Takes `{ matchId, innings, over, bucket }`, where `bucket` is `low`, `mid` or `high`, and returns the saved `{ prediction }` |
+| `GET /api/predictions?matchId=demo` | logged in | Your predictions in the current match with their points, newest first |
+| `GET /api/leaderboard` | anyone | `{ top, me }`: the 20 fans with the most points, and your own rank if you send a token |
 | `POST /api/admin/matches/:id/restart` | admins | Abandons the current loop. A new one starts on the next tick. |
 
-Errors come back as `{ "error": "..." }` with a status code: 400 for bad input, 401 when you're not logged in or the password is wrong, 403 when you're not an admin, 404 when there's no such thing, 409 when the email already has an account, and 429 after 10 wrong passwords in 15 minutes or 10 sign-ups in an hour from one IP address. Logging in correctly never counts, and neither does a sign-up form with a mistake in it.
+Errors come back as `{ "error": "..." }` with a status code: 400 for bad input, 401 when you're not logged in or the password is wrong, 403 when you're not an admin, 404 when there's no such thing, 409 when the email already has an account or the over you're predicting is locked or already predicted, and 429 after 10 wrong passwords in 15 minutes or 10 sign-ups in an hour from one IP address. Logging in correctly never counts, and neither does a sign-up form with a mistake in it.
 
 A token only holds the user id. The server looks up the role in the database on every request, so a change of role takes effect at once.
+
+## Predictions
+
+Fans guess how many runs the next over will bring: 0-5, 6-10 or 11+. The right range earns 10 points, the one next to it 3, and anything else 0. "Next to it" counts on both sides, so 6-10 always earns something.
+
+- One over is open at a time. It opens when the over before it starts and locks at its own first ball, which gives fans about 20 seconds. `GET /api/matches` says which over it is (`nextOver`).
+- Each fan gets one prediction per over and can't change it. A unique key in the database makes sure of that, even when two requests arrive together.
+- The demo plays the same overs again in every match, so the server adds the current loop to each prediction. Without it, over 5 of the second match would look like a duplicate of over 5 of the first.
+- The points are saved in the same transaction as the over's last ball. If the server crashes, that over has either both or neither.
+- An over that the innings cuts short doesn't count, and neither does one that's never bowled. The API calls those `void`.
+- The balls of old matches are deleted (the last 10 matches are kept), but predictions stay, so nobody loses points.
+
+The ranges and the points are in `backend/src/cricket/predictions.mjs`.
 
 ## The live feed
 

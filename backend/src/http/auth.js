@@ -19,10 +19,12 @@ function createAuth({ pool, jwtSecret }) {
 
   const signToken = (user) => jwt.sign({ sub: String(user.id) }, jwtSecret, { algorithm: 'HS256', expiresIn: TOKEN_LIFETIME });
 
-  // 401 unless the request has "Authorization: Bearer <token>" with a valid token for a user
-  // who still exists. Puts that user on req.user.
-  async function requireUser(req, res, next) {
-    const [scheme, token] = (req.get('authorization') ?? '').split(' ');
+  // The user whose token came with the request ("Authorization: Bearer <token>"), or null if none
+  // did. 401 if the token isn't valid or the user no longer exists.
+  async function userFrom(req) {
+    const header = req.get('authorization');
+    if (!header) return null;
+    const [scheme, token] = header.split(' ');
     if (scheme !== 'Bearer' || !token) throw new HttpError(401, 'Log in first');
     let userId;
     try {
@@ -33,7 +35,20 @@ function createAuth({ pool, jwtSecret }) {
     }
     const { rows: [user] } = await pool.query('SELECT id, email, name, role FROM users WHERE id = $1', [userId]);
     if (!user) throw new HttpError(401, 'This account no longer exists');
-    req.user = publicUser(user);
+    return publicUser(user);
+  }
+
+  // 401 for anyone who isn't logged in. Puts the user on req.user.
+  async function requireUser(req, res, next) {
+    req.user = await userFrom(req);
+    if (!req.user) throw new HttpError(401, 'Log in first');
+    next();
+  }
+
+  // For pages anyone can see that show a bit more to someone who is logged in. An expired token is
+  // still a 401 here, so the site finds out that it has to ask for a new login.
+  async function optionalUser(req, res, next) {
+    req.user = await userFrom(req);
     next();
   }
 
@@ -43,7 +58,7 @@ function createAuth({ pool, jwtSecret }) {
     next();
   }
 
-  return { signToken, requireUser, requireAdmin };
+  return { signToken, requireUser, optionalUser, requireAdmin };
 }
 
 module.exports = { createAuth, publicUser };

@@ -26,10 +26,5 @@
     "lbw": 12,
     "runout": 7,
     "stumped": 3
-  },
-  "predictionBuckets": [
-    { "id": "low",  "label": "0-5",  "min": 0,  "max": 5 },
-    { "id": "mid",  "label": "6-10", "min": 6,  "max": 10 },
-    { "id": "high", "label": "11+",  "min": 11, "max": null }
-  ]
+  }
 }
