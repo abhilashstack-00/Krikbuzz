@@ -4,7 +4,7 @@ A mobile-first live cricket match centre: a simulated match bowls one ball every
 
 Live link: https://krikbuzz-production-cad50ff7.up.railway.app
 
-Work in progress. Done so far: the ball simulator, the live score screen, catching up after a lost connection, logins, over predictions and the leaderboard. Chat and the AI come next.
+Work in progress. Done so far: the ball simulator, the live score screen, catching up after a lost connection, logins, over predictions, the leaderboard and the chat. The AI comes next.
 
 ## Run it locally
 

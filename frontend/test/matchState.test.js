@@ -8,7 +8,8 @@ const play = (...messages) => messages.reduce(applyMessage, null);
 const seqs = (match) => match.balls.map((b) => b.seq);
 
 const top = [{ rank: 1, userId: 7, name: 'Priya', points: 30 }];
-const start = { type: 'snapshot', seq: 11, match: facts(4), balls: [ball(10), ball(11)], leaderboard: top };
+const said = (id) => ({ type: 'chat', id, text: `message ${id}` });
+const start = { type: 'snapshot', seq: 11, match: facts(4), balls: [ball(10), ball(11)], leaderboard: top, chat: [said(1), said(2)] };
 const nextToss = { type: 'loop_start', seq: 11, loop: 5, tossWinner: 'hhk', tossDecision: 'bowl', battingFirst: 'ccy' };
 
 test('live balls are added to the snapshot, and their commentary comes later', () => {
@@ -18,20 +19,20 @@ test('live balls are added to the snapshot, and their commentary comes later', (
 });
 
 test('a replay fills the gap', () => {
-  const match = play(start, { type: 'replay', seq: 13, match: facts(4), balls: [ball(12), ball(13)] });
+  const match = play(start, { type: 'replay', seq: 13, match: facts(4), balls: [ball(12), ball(13)], chat: [] });
   assert.deepEqual(seqs(match), [10, 11, 12, 13]);
 });
 
 test('a replay that runs into the next match keeps only the new balls', () => {
-  const match = play(start, { type: 'replay', seq: 13, match: facts(5), balls: [ball(12), ball(13, 5)] });
+  const match = play(start, { type: 'replay', seq: 13, match: facts(5), balls: [ball(12), ball(13, 5)], chat: [] });
   assert.equal(match.loop, 5);
   assert.deepEqual(seqs(match), [13]);
 });
 
-test('a new match clears the last one, but not the leaderboard', () => {
+test('a new match clears the last one, but not the leaderboard or the chat', () => {
   const match = play(start, { type: 'match_end', loop: 4, result: { text: 'Match tied' } }, nextToss);
   assert.deepEqual(match, {
-    id: 'demo', loop: 5, battingFirst: 'ccy', result: null, toss: { winner: 'hhk', decision: 'bowl' }, leaderboard: top, balls: [],
+    id: 'demo', loop: 5, battingFirst: 'ccy', result: null, toss: { winner: 'hhk', decision: 'bowl' }, leaderboard: top, chat: [said(2), said(1)], balls: [],
   });
 });
 
@@ -39,11 +40,25 @@ test('the leaderboard changes when an over is scored, and after a break', () => 
   const newer = [{ rank: 1, userId: 7, name: 'Priya', points: 40 }];
   assert.equal(play(start).leaderboard, top);
   assert.equal(play(start, { type: 'leaderboard', seq: 11, top: newer }).leaderboard, newer);
-  assert.equal(play(start, { type: 'replay', seq: 12, match: facts(4), balls: [ball(12)], leaderboard: newer }).leaderboard, newer);
+  assert.equal(play(start, { type: 'replay', seq: 12, match: facts(4), balls: [ball(12)], leaderboard: newer, chat: [] }).leaderboard, newer);
+});
+
+test('the chat shows the newest message first, and each one only once', () => {
+  const ids = (match) => match.chat.map((m) => m.id);
+  assert.deepEqual(ids(play(start, said(3))), [3, 2, 1]);
+  // Your own message comes from the API too, and that can be before or after someone else's.
+  assert.deepEqual(ids(play(start, said(4), said(3), said(4))), [4, 3, 2, 1]);
+  assert.deepEqual(ids(play(start, said(4), { type: 'replay', seq: 11, match: facts(4), balls: [], chat: [said(2), said(3)] })), [4, 3, 2, 1]);
+});
+
+test('the chat only keeps the last 50 messages', () => {
+  const { chat } = play(start, ...Array.from({ length: 58 }, (_, i) => said(i + 3)));
+  assert.equal(chat.length, 50);
+  assert.deepEqual([chat[0].id, chat[49].id], [60, 11]);
 });
 
 test('late news about something a replay already covered changes nothing', () => {
-  const match = play(start, { type: 'replay', seq: 12, match: facts(5), balls: [ball(12, 5)] });
+  const match = play(start, { type: 'replay', seq: 12, match: facts(5), balls: [ball(12, 5)], chat: [] });
   assert.equal(applyMessage(match, { type: 'match_end', loop: 4, result: { text: 'Match tied' } }), match);
   assert.equal(applyMessage(match, nextToss), match);
 });

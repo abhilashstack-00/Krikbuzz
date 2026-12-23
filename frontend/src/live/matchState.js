@@ -1,16 +1,23 @@
 // Turns the live feed's messages into the match that the screen shows. It only keeps the facts,
-// the balls and the leaderboard. The score, the target and who's batting are worked out from the
-// balls.
+// the balls, the leaderboard and the chat. The score, the target and who's batting are worked out
+// from the balls.
+
+// Newest first, and no more than the 50 that a new visitor gets. The same message can come twice,
+// because the fan who wrote it gets it from the API as well as over the feed.
+function addToChat(chat, messages) {
+  const byId = new Map([...chat, ...messages].map((m) => [m.id, m]));
+  return [...byId.values()].sort((a, b) => b.id - a.id).slice(0, 50);
+}
 
 export function applyMessage(match, message) {
   switch (message.type) {
     case 'snapshot':
-      return { ...message.match, leaderboard: message.leaderboard, balls: message.balls };
+      return { ...message.match, leaderboard: message.leaderboard, chat: addToChat([], message.chat), balls: message.balls };
 
     case 'replay': {
       // The next match may have started while this page was away. Then the old balls can go.
       const balls = [...match.balls, ...message.balls].filter((b) => b.loop === message.match.loop);
-      return { ...message.match, leaderboard: message.leaderboard, balls };
+      return { ...message.match, leaderboard: message.leaderboard, chat: addToChat(match.chat, message.chat), balls };
     }
 
     case 'ball':
@@ -21,6 +28,9 @@ export function applyMessage(match, message) {
 
     case 'leaderboard':
       return { ...match, leaderboard: message.top };
+
+    case 'chat':
+      return { ...match, chat: addToChat(match.chat, [message]) };
 
     // These two can turn up just after a replay that already included them, so the page has to
     // check that they're news. Otherwise a late loop_start would wipe the new match's balls.

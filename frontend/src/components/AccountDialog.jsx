@@ -40,9 +40,9 @@ export function AccountDialog({ account, onClose }) {
         </>
       ) : (
         <form onSubmit={submit}>
-          <h2 id="account-title">{isNew ? 'Create an account' : 'Log in to play'}</h2>
+          <h2 id="account-title">{isNew ? 'Create an account' : 'Log in'}</h2>
           {isNew && (
-            <label>Name, as the leaderboard will show it
+            <label>Name, as other fans will see it
               <input name="name" autoComplete="name" required maxLength={60} />
             </label>
           )}

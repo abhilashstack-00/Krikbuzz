@@ -4,6 +4,7 @@ import { applyMessage } from './matchState.js';
 
 // The live match, or null until the first message arrives.
 // status is 'connecting', 'live' or 'reconnecting'.
+// onMessage is for news that reaches the page in another way than over the live feed.
 export function useLiveMatch() {
   const [match, onMessage] = useReducer(applyMessage, null);
   const [status, onStatus] = useState('connecting');
@@ -24,5 +25,5 @@ export function useLiveMatch() {
     };
   }, []);
 
-  return { match, status };
+  return { match, status, onMessage };
 }

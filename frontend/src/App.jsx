@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { Activity, useState } from 'react';
 import { AccountDialog } from './components/AccountDialog.jsx';
 import { Board } from './components/Board.jsx';
+import { Chat } from './components/Chat.jsx';
 import { Feed } from './components/Feed.jsx';
 import { Leaderboard } from './components/Leaderboard.jsx';
 import { Predict } from './components/Predict.jsx';
@@ -11,7 +12,7 @@ import { useLiveMatch } from './live/useLiveMatch.js';
 import { matchView } from './live/matchView.js';
 
 export function App() {
-  const { match, status } = useLiveMatch();
+  const { match, status, onMessage } = useLiveMatch();
   const view = match?.battingFirst ? matchView(match) : null; // battingFirst comes with the first toss
   const account = useAccount();
   const game = usePredictions({ match, view, account });
@@ -29,9 +30,14 @@ export function App() {
       {view && (
         <div className="side">
           <Tabs current={tab} />
-          {tab === 'leaderboard'
-            ? <Leaderboard match={match} view={view} user={account.user} picks={game.picks} standing={game.standing} />
-            : <Feed match={match} view={view} />}
+          {tab === 'ball-by-ball' && <Feed match={match} view={view} />}
+          {tab === 'leaderboard' && (
+            <Leaderboard match={match} view={view} user={account.user} picks={game.picks} standing={game.standing} />
+          )}
+          {/* Only hidden, not removed, so a look at another tab doesn't lose a half-written message. */}
+          <Activity mode={tab === 'chat' ? 'visible' : 'hidden'}>
+            <Chat match={match} account={account} onMessage={onMessage} onLogIn={openAccount} />
+          </Activity>
         </div>
       )}
       {showAccount && <AccountDialog account={account} onClose={() => setShowAccount(false)} />}

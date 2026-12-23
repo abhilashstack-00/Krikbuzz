@@ -3,7 +3,7 @@
 
 import { useSyncExternalStore } from 'react';
 
-const TABS = { 'ball-by-ball': 'Ball by ball', leaderboard: 'Leaderboard' };
+const TABS = { 'ball-by-ball': 'Ball by ball', leaderboard: 'Leaderboard', chat: 'Chat' };
 
 function onHashChange(callback) {
   window.addEventListener('hashchange', callback);
