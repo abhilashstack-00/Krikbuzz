@@ -7,7 +7,8 @@ const ball = (seq, loop = 4) => ({ type: 'ball', seq, loop });
 const play = (...messages) => messages.reduce(applyMessage, null);
 const seqs = (match) => match.balls.map((b) => b.seq);
 
-const start = { type: 'snapshot', seq: 11, match: facts(4), balls: [ball(10), ball(11)] };
+const top = [{ rank: 1, userId: 7, name: 'Priya', points: 30 }];
+const start = { type: 'snapshot', seq: 11, match: facts(4), balls: [ball(10), ball(11)], leaderboard: top };
 const nextToss = { type: 'loop_start', seq: 11, loop: 5, tossWinner: 'hhk', tossDecision: 'bowl', battingFirst: 'ccy' };
 
 test('live balls are added to the snapshot, and their commentary comes later', () => {
@@ -27,11 +28,18 @@ test('a replay that runs into the next match keeps only the new balls', () => {
   assert.deepEqual(seqs(match), [13]);
 });
 
-test('a new match clears the last one', () => {
+test('a new match clears the last one, but not the leaderboard', () => {
   const match = play(start, { type: 'match_end', loop: 4, result: { text: 'Match tied' } }, nextToss);
   assert.deepEqual(match, {
-    id: 'demo', loop: 5, battingFirst: 'ccy', result: null, toss: { winner: 'hhk', decision: 'bowl' }, balls: [],
+    id: 'demo', loop: 5, battingFirst: 'ccy', result: null, toss: { winner: 'hhk', decision: 'bowl' }, leaderboard: top, balls: [],
   });
+});
+
+test('the leaderboard changes when an over is scored, and after a break', () => {
+  const newer = [{ rank: 1, userId: 7, name: 'Priya', points: 40 }];
+  assert.equal(play(start).leaderboard, top);
+  assert.equal(play(start, { type: 'leaderboard', seq: 11, top: newer }).leaderboard, newer);
+  assert.equal(play(start, { type: 'replay', seq: 12, match: facts(4), balls: [ball(12)], leaderboard: newer }).leaderboard, newer);
 });
 
 test('late news about something a replay already covered changes nothing', () => {

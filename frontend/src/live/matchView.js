@@ -2,10 +2,14 @@
 // come from the server's own files, so the site and the API can't disagree about a score.
 
 import { buildScorecard } from '../../../backend/src/cricket/scorecard.mjs';
-import { currentScore } from '../../../backend/src/cricket/live.mjs';
+import { currentScore, nextOver } from '../../../backend/src/cricket/live.mjs';
 
 const perOver = (runs, balls) => (balls > 0 ? (runs / balls) * 6 : 0);
 const endsOver = (ball) => ball.isLegal && ball.ball === 6;
+
+// The balls of one over so far. `over` is anything that has an innings and an over number.
+export const ballsIn = (match, over) => match.balls.filter((b) => b.innings === over.innings && b.over === over.over);
+export const runsOff = (balls) => balls.reduce((sum, b) => sum + b.batRuns + b.extras, 0);
 
 export function matchView(match) {
   const teams = { [match.home.id]: match.home, [match.away.id]: match.away };
@@ -20,7 +24,9 @@ export function matchView(match) {
   // Never below 0: the winning hit arrives just before the message with the result.
   const runsNeeded = Math.max(0, score.target - score.runs);
   const last = card && match.balls.at(-1);
+  const thisOver = last ? ballsIn(match, last) : [];
   const swapped = last && (last.batRuns % 2 === 1) !== endsOver(last);
+  const open = nextOver({ score, lastBall: match.balls.at(-1), oversPerInnings: match.oversPerInnings, finished: Boolean(match.result) });
 
   return {
     ...score,
@@ -34,11 +40,14 @@ export function matchView(match) {
       ballsLeft,
       requiredRate: perOver(runsNeeded, ballsLeft),
     },
-    thisOver: last ? match.balls.filter((b) => b.innings === last.innings && b.over === last.over) : [],
+    thisOver,
     batters: last ? card.batters.filter((b) => b.id === last.striker || b.id === last.nonStriker) : [],
     // The batters change ends after an odd number of runs, and again at the end of an over.
     onStrike: last && (swapped ? last.nonStriker : last.striker),
     bowler: last && card.bowlers.find((b) => b.id === last.bowler),
+    // The over fans can predict, or null. It locks at its own first ball: locksIn 1 is the next
+    // ball from now, and 4 means three more in this over and then that one.
+    open: open && { ...open, locksIn: last && !endsOver(last) ? 7 - thisOver.filter((b) => b.isLegal).length : 1 },
   };
 }
 

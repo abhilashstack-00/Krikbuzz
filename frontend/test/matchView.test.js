@@ -20,7 +20,11 @@ function play(seedNumber, onBall) {
   while (!state.finished) {
     const bowled = engine.bowl(ctx, state, random);
     state = bowled.state;
-    match = { ...match, balls: [...match.balls, { ...bowled.ball, seq: match.balls.length + 1 }] };
+    match = {
+      ...match,
+      balls: [...match.balls, { ...bowled.ball, seq: match.balls.length + 1 }],
+      result: state.finished ? state.result.text : null,
+    };
     onBall(match, state, bowled);
   }
   return { match, state };
@@ -54,6 +58,31 @@ test('the board shows what the simulator has, after every ball', () => {
         assert.equal(view.onStrike, ctx.teams[state.batting].order[state.striker].id, `${at}: who is on strike`);
       }
     });
+  }
+});
+
+test('the over on offer is always the next one, and locks when the page says it will', () => {
+  for (let n = 1; n <= 20; n += 1) {
+    const offers = []; // what the page offers after each ball
+    const { match } = play(n, (soFar) => offers.push(matchView(soFar).open));
+    for (const [i, open] of offers.entries()) {
+      const now = match.balls[i];
+      const later = match.balls.slice(i + 1);
+      const at = `match ${n}, ball ${i + 1}`;
+      const isLastOver = now.innings === 2 && now.over === 19;
+      assert.equal(open === null, isLastOver || later.length === 0, `${at}: is there anything to guess`);
+
+      // How many balls come before the next over. -1 if the match ends in this one.
+      const wait = later.findIndex((b) => b.innings !== now.innings || b.over !== now.over);
+      // Being all out can end this over early, and nobody can know that beforehand.
+      const wentAsPlanned = wait === 0 || (wait > 0 && later[wait - 1].isLegal && later[wait - 1].ball === 6);
+      if (wentAsPlanned) {
+        const { innings, over } = later[wait];
+        // Wides and no-balls are bowled again, so they don't bring the lock any closer.
+        const locksIn = later.slice(0, wait).filter((b) => b.isLegal).length + 1;
+        assert.deepEqual(open, { innings, over, locksIn }, at);
+      }
+    }
   }
 });
 
