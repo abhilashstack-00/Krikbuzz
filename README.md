@@ -2,32 +2,43 @@
 
 A mobile-first live cricket match centre: a simulated match bowls one ball every 3 seconds, and fans follow the score, predict overs, chat and ask an AI about the match.
 
-Work in progress. Done so far: the database schema, seed data, the ball simulator, and the API with logins.
+Live link: https://krikbuzz-production-cad50ff7.up.railway.app
+
+Work in progress. Done so far: the ball simulator, the live score screen, catching up after a lost connection, and the API with logins. Predictions, chat and the AI come next.
 
 ## Run it locally
 
-You need Node 22+ and Docker.
+You need Node 22.13+ and Docker. Run everything from the top folder.
 
 ```
-docker compose up -d                 # Postgres on 127.0.0.1:5434
-cd backend
-cp .env.example .env                 # then set JWT_SECRET in it (the file says how)
-npm install
-npm run db:setup                     # tables + seed data, safe to run again
-npm start                            # the API on http://localhost:4000 and the live match, one ball every 3 s
+docker compose up -d                   # Postgres on 127.0.0.1:5434
+cp backend/.env.example backend/.env   # then set JWT_SECRET in it (the file says how)
+npm install                            # for the server and the site
+npm run build                          # the site
+npm run db:setup                       # tables + seed data, safe to run again
+npm start                              # everything on http://localhost:4000, one ball every 3 s
+```
+
+While you work on the code, run these two side by side instead of `npm start`, and open the address the second one prints. The page updates when you save a file.
+
+```
+npm run dev -w backend                 # the server, which restarts when you save a file
+npm run dev -w frontend                # the site, which gets its data from that server
 ```
 
 Other commands:
 
 ```
-npm run dev                          # like npm start, but restarts when you save a file
-npm run sim                          # only the live match, without the API
-npm test                             # unit tests, plus the API tests if TEST_DATABASE_URL is set
-npm run sim:dry                      # one match in memory, with the scorecard
-npm run sim:dry -- --stats           # 500 matches: averages, and how often each prediction bucket comes up
+npm test                               # all the tests
+npm run load-test -w backend           # 50 people watch for a minute: how late is each ball, and does anyone miss one?
+npm run sim -w backend                 # only the live match, without the API or the site
+npm run sim:dry -w backend             # one match in memory, with the scorecard
+npm run sim:dry -w backend -- --stats  # 500 matches: averages, and how often each prediction bucket comes up
 ```
 
-The API tests use a second, throwaway database so they never touch your match data. Create it once with `docker exec krikbuzz-pg createdb -U krikbuzz krikbuzz_test`, then uncomment `TEST_DATABASE_URL` in `.env`.
+The load test watches your own server. Add an address to test another one: `npm run load-test -w backend -- https://krikbuzz-production-cad50ff7.up.railway.app`.
+
+The API and live feed tests use a second, throwaway database so they never touch your match data. Without one they're skipped. Create it once with `docker exec krikbuzz-pg createdb -U krikbuzz krikbuzz_test`, then uncomment `TEST_DATABASE_URL` in `backend/.env`.
 
 ## API
 
@@ -47,13 +58,49 @@ Errors come back as `{ "error": "..." }` with a status code: 400 for bad input, 
 
 A token only holds the user id. The server looks up the role in the database on every request, so a change of role takes effect at once.
 
+## The live feed
+
+The page gets every ball over a WebSocket on `/ws`. Watching needs no login. Each message is JSON with a `type`:
+
+| Type | When | What's in it |
+|---|---|---|
+| `snapshot` | first, for a new visitor | The match and every ball of the current loop |
+| `replay` | first, for someone coming back | The match and only the balls they missed |
+| `ball` | as soon as a ball is saved | The ball, its `seq` and the score |
+| `commentary` | after its ball | The text for the ball with that `seq`. It's a message of its own so that slow commentary can't hold up the score. |
+| `over_end`, `innings_end`, `match_end`, `loop_start` | when they happen | The over's runs, the innings total, the result, or the next toss |
+| `heartbeat` | every 10 s | Only the match id. It tells the page that the connection still works. |
+
+Every ball has a number, its `seq`, that goes up by one and never resets. That's what makes it possible to catch up. When a phone loses its signal, the page keeps the last score, says "Reconnecting" and tries again every few seconds. It connects to `/ws?lastSeq=123`, where 123 is the last ball it has, and the server does this:
+
+1. It puts the phone on the live list straight away, but holds its live messages back.
+2. It reads the balls after 123 from the database and sends them.
+3. It sends the messages it held back, leaving out any ball that was already part of step 2.
+
+Joining the live list last would be simpler, but a ball bowled between reading and joining would be lost. Someone who missed more than 300 balls gets a new snapshot, because by then a different match is on.
+
+The server's half is `backend/src/realtime/liveFeed.js`. The page's half is in `frontend/src/live/`: `connection.js` stays connected, `matchState.js` keeps the match up to date, and `matchView.js` works out what to show.
+
 ## How the match data works
 
 - `backend/seed/` holds two fictional teams of 11, the `demo` match settings and the simulator's odds, and the demo logins.
 - `backend/src/cricket/engine.js` decides each ball. It's pure: it never touches the database, a timer or `Math.random`, so the same seed always plays the same match. That's how the tests can check hundreds of matches.
-- `backend/src/sim/runner.js` saves each ball with the next `seq`, then announces it. `seq` never resets: when the demo restarts, it starts a new `loop` and carries on counting.
-- The scorecard isn't stored anywhere. `backend/src/cricket/scorecard.js` works it out from the `balls` table every time.
+- `backend/src/sim/runner.js` saves each ball with the next `seq`, then announces it. When the demo restarts, it starts a new `loop`, and `seq` carries on counting.
+- The scorecard isn't stored anywhere. `backend/src/cricket/scorecard.mjs` works it out from the balls every time. The server and the page both use that file, so the API and the screen can't show different scores.
 
 Numbering: overs are 0-based like a scoreboard (`3.2` = `over_no` 3, `ball_no` 2). A wide or no-ball shares its number with the legal ball that follows.
 
 Simplifications: no byes or leg-byes, a run-out always dismisses the striker, the new batter takes strike, and a tie has no super over. After a server restart, or when an admin restarts the demo, the unfinished loop is marked abandoned and a new one starts. The same happens if the server loses its database connection for a moment, or if a save goes through but the runner never hears back.
+
+## Hosting
+
+The live link is one Railway service that runs everything, with a Railway Postgres beside it. Railway installs both parts from the top folder and runs `npm run build` by itself. The rest is set on the service:
+
+| Setting | Value | Why |
+|---|---|---|
+| Root directory | empty | The server and the site are built together |
+| Pre-deploy command | `npm run db:setup` | Brings the tables up to date before the new server starts |
+| Start command | `node backend/src/server.js` | With `npm start`, Railway's stop signal goes to npm and the server never hears it, so it's cut off instead of finishing what it's doing |
+| `DATABASE_URL`, `JWT_SECRET` | secret | `backend/.env.example` explains them |
+| `TRUST_PROXY` | `1` | Gives the login limits each visitor's own IP address instead of the proxy's |
+| `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` | `10` | The time an old server gets to finish |
