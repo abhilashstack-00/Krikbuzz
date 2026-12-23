@@ -9,6 +9,9 @@ const http = require('node:http');
 const path = require('node:path');
 const pool = require('./db/pool');
 const { loadContext } = require('./seed');
+const { createAiCheck } = require('./moderation/aiCheck');
+const { createModerator } = require('./moderation/moderator');
+const { hasAbuse } = require('./moderation/wordFilter');
 const { MatchRunner } = require('./sim/runner');
 const { createApp } = require('./app');
 const { createLiveFeed } = require('./realtime/liveFeed');
@@ -16,10 +19,17 @@ const { createLiveFeed } = require('./realtime/liveFeed');
 const port = Number(process.env.PORT) || 4000;
 const runner = new MatchRunner({ pool, ctx: loadContext() });
 const chat = new EventEmitter(); // carries new chat messages from the API to the live feed
+
+// The chat's messages go past the word filter and an AI, or only the word filter when there's no key.
+const aiKey = process.env.GEMINI_API_KEY;
+const isAbusive = aiKey ? createModerator({ askAI: createAiCheck({ apiKey: aiKey }) }) : hasAbuse;
+if (!aiKey) console.log('[chat] GEMINI_API_KEY is not set, so only the word filter checks messages');
+
 const app = createApp({
   pool,
   runner,
   chat,
+  isAbusive,
   jwtSecret: process.env.JWT_SECRET,
   trustProxy: process.env.TRUST_PROXY === '1',
   siteDir: path.join(__dirname, '../../frontend/dist'), // made by npm run build

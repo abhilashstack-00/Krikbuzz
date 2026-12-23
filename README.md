@@ -4,7 +4,7 @@ A mobile-first live cricket match centre: a simulated match bowls one ball every
 
 Live link: https://krikbuzz-production-cad50ff7.up.railway.app
 
-Work in progress. Done so far: the ball simulator, the live score screen, catching up after a lost connection, logins, over predictions, the leaderboard and the chat. The AI comes next.
+Work in progress. Done so far: the ball simulator, the live score screen, catching up after a lost connection, logins, over predictions, the leaderboard and the chat. AI commentary comes next.
 
 ## Run it locally
 
@@ -81,8 +81,11 @@ The ranges and the points are in `backend/src/cricket/predictions.mjs`, which th
 Anyone can read the chat, and fans who are logged in can write in it. `backend/src/routes/chat.js` takes a new message through these steps:
 
 1. The fan's own limit, 5 messages in 10 seconds. Refused messages count too, so nobody can keep changing a word until it gets through.
-2. The word filter in `backend/src/moderation/`. Abuse gets a 422 and is never saved.
-3. The message is saved, and only then sent to everyone over the live feed.
+2. The word filter. Abuse gets a 422 and is never saved.
+3. The AI check, if the server has a `GEMINI_API_KEY`. It reads what the word filter let through, because abuse doesn't need a rude word: "go back to where you came from" has none. Only the message goes to Google, not the fan's name, and on the free plan Google may use it to improve its products. If there's no answer within 2 seconds, the message goes through, and the AI isn't asked again for half a minute.
+4. The message is saved, and only then sent to everyone over the live feed.
+
+Steps 2 and 3 are in `backend/src/moderation/`.
 
 The word filter knows English, Hindi and Hinglish, and the usual disguises such as "f*ck", "b1tch" and "f u c k". It only looks for whole words. Otherwise it would refuse a message about the Wankhede stadium, and "catch chod diya", which means that someone dropped a catch. Insults like "idiot" are fine about a shot but not about another fan. New fans' names go through the same filter.
 
@@ -131,6 +134,6 @@ The live link is one Railway service that runs everything, with a Railway Postgr
 | Root directory | empty | The server and the site are built together |
 | Pre-deploy command | `npm run db:setup` | Brings the tables up to date before the new server starts |
 | Start command | `node backend/src/server.js` | With `npm start`, Railway's stop signal goes to npm and the server never hears it, so it's cut off instead of finishing what it's doing |
-| `DATABASE_URL`, `JWT_SECRET` | secret | `backend/.env.example` explains them |
+| `DATABASE_URL`, `JWT_SECRET`, `GEMINI_API_KEY` | secret | `backend/.env.example` explains them |
 | `TRUST_PROXY` | `1` | Gives the login limits each visitor's own IP address instead of the proxy's |
 | `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` | `10` | The time an old server gets to finish |
