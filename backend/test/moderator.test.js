@@ -14,13 +14,20 @@ test('the AI reads what the word filter lets through, and nothing else', async (
   const isAbusive = createModerator({
     askAI: async (text) => {
       asked.push(text);
-      return text === 'go back to where you came from';
+      return text === 'go back to where you came from' ? 0.96 : 0.01;
     },
   });
   assert.equal(await isAbusive('you idiot'), true);
   assert.equal(await isAbusive('go back to where you came from'), true);
   assert.equal(await isAbusive('What a shot!'), false);
   assert.deepEqual(asked, ['go back to where you came from', 'What a shot!']);
+});
+
+// The scores the real AI gave to the two messages closest to the limit.
+test('a message is only refused when the AI is sure enough', async () => {
+  const scored = (score) => createModerator({ askAI: async () => score });
+  assert.equal(await scored(0.67)("only a fool's son would support Hawks"), true);
+  assert.equal(await scored(0.59)('you clearly know nothing about cricket'), false);
 });
 
 for (const [problem, askAI] of [
@@ -65,15 +72,16 @@ test('what goes to Google, and what its answers mean', async (t) => {
   };
   const answer = (noul) => ({ answers: { abusive: { type: 'noul', noul, confidence: 0.9 } } });
 
-  assert.equal(await ask(200, answer(0.97)), true);
+  assert.equal(await ask(200, answer(0.97)), 0.97);
   assert.equal(received.method, 'POST');
   assert.equal(received.key, 'a-key');
   assert.equal(received.body.input, 'What a shot!');
   assert.deepEqual(Object.keys(received.body.questions), ['abusive']);
 
-  assert.equal(await ask(200, answer(0.03)), false);
-  assert.equal(await ask(400, { error: { code: 'safety', message: 'Request blocked' } }), true);
+  assert.equal(await ask(200, answer(0)), 0);
+  assert.equal(await ask(400, { error: { code: 'prohibited_content', message: 'Input blocked' } }), 1);
   // Anything else is a problem with the service, and says nothing about the message.
   await assert.rejects(ask(429, { error: { code: 429, message: 'Too many requests' } }), /429: Too many requests/);
+  await assert.rejects(ask(200, { answers: {} }), /200: no score/);
   await assert.rejects(ask(502, '<html>Bad gateway</html>'));
 });

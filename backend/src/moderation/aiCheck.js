@@ -1,6 +1,6 @@
-// Asks Google's Gemini whether a chat message is abusive. Gemini Decision 2 is made for questions
-// like this one. It doesn't write anything, it only says how likely "yes" is, from 0 to 1.
-// https://aistudio.google.com/docs/decisions-api
+// Asks Google's Gemini how likely it is that a chat message is abusive. Gemini Decision 2 is made
+// for questions like this one. It doesn't write anything, it only answers with a number from 0 (no)
+// to 1 (yes). https://aistudio.google.com/docs/decisions-api
 
 const GEMINI = 'https://generativelanguage.googleapis.com/v1beta/decisions';
 
@@ -18,7 +18,7 @@ const QUESTION = {
   },
 };
 
-// Google's own filters stop the worst messages before the model sees them, with one of these.
+// Google's own filter stops the worst messages before the model sees them, with one of these.
 const STOPPED = ['safety', 'prohibited_content', 'blocklist', 'content_blocked'];
 
 // Only the message goes to Google, without the fan's name.
@@ -31,9 +31,10 @@ function createAiCheck({ apiKey, url = GEMINI }) {
       signal,
     });
     const { answers, error } = await res.json();
-    if (STOPPED.includes(error?.code)) return true;
-    if (!res.ok) throw new Error(`Gemini answered ${res.status}: ${error?.message}`);
-    return answers.abusive.noul >= 0.5;
+    if (STOPPED.includes(error?.code)) return 1;
+    const score = answers?.abusive?.noul;
+    if (typeof score !== 'number') throw new Error(`Gemini answered ${res.status}: ${error?.message ?? 'no score'}`);
+    return score;
   };
 }
 

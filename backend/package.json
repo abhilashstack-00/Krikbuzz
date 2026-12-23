@@ -10,6 +10,7 @@
     "sim": "node src/sim/runner.js",
     "sim:dry": "node scripts/dry-run.js",
     "load-test": "node scripts/crowd.js",
+    "try-ai": "node scripts/try-ai-check.js",
     "test": "node --test --test-concurrency=1 test/*.test.js"
   },
   "engines": {

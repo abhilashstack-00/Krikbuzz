@@ -31,6 +31,7 @@ Other commands:
 ```
 npm test                               # all the tests
 npm run load-test -w backend           # 50 people watch for a minute: how late is each ball, and does anyone miss one?
+npm run try-ai -w backend              # does the real AI refuse the right chat messages? (needs a GEMINI_API_KEY)
 npm run sim -w backend                 # only the live match, without the API or the site
 npm run sim:dry -w backend             # one match in memory, with the scorecard
 npm run sim:dry -w backend -- --stats  # 500 matches: averages, and how often each prediction bucket comes up
@@ -82,7 +83,7 @@ Anyone can read the chat, and fans who are logged in can write in it. `backend/s
 
 1. The fan's own limit, 5 messages in 10 seconds. Refused messages count too, so nobody can keep changing a word until it gets through.
 2. The word filter. Abuse gets a 422 and is never saved.
-3. The AI check, if the server has a `GEMINI_API_KEY`. It reads what the word filter let through, because abuse doesn't need a rude word: "go back to where you came from" has none. Only the message goes to Google, not the fan's name, and on the free plan Google may use it to improve its products. If there's no answer within 2 seconds, the message goes through, and the AI isn't asked again for half a minute.
+3. The AI check, if the server has a `GEMINI_API_KEY`. It reads what the word filter let through, because abuse doesn't need a rude word: "go back to where you came from" has none. The AI scores each message from 0 to 1, and 0.6 or more is refused. Only the message goes to Google, not the fan's name, and on the free plan Google may use it to improve its products. If there's no answer within 3 seconds, the message goes through, and the AI isn't asked again for half a minute.
 4. The message is saved, and only then sent to everyone over the live feed.
 
 Steps 2 and 3 are in `backend/src/moderation/`.
