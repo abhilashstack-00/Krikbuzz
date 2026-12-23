@@ -6,7 +6,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const bcrypt = require('bcryptjs');
+const bcrypt = require('bcrypt');
 const { readSeed } = require('../seed');
 
 async function setup(pool) {

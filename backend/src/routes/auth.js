@@ -3,7 +3,9 @@
 // GET  /api/auth/me         the logged-in user
 
 const express = require('express');
-const bcrypt = require('bcryptjs');
+// Not bcryptjs: that one runs on the same thread as everything else, and 20 people logging in at
+// once held a ball up for over a second. This one checks passwords on other threads.
+const bcrypt = require('bcrypt');
 const { publicUser } = require('../http/auth');
 const { HttpError } = require('../http/errors');
 const { rateLimit } = require('../http/rateLimit');
