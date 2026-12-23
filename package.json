@@ -1,0 +1,18 @@
+{
+  "name": "krikbuzz",
+  "private": true,
+  "workspaces": [
+    "backend"
+  ],
+  "scripts": {
+    "start": "node backend/src/server.js",
+    "db:setup": "node backend/src/db/setup.js",
+    "test": "npm test --workspaces"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "allowScripts": {
+    "bcrypt@6.0.0": true
+  }
+}
