@@ -4,7 +4,7 @@ A mobile-first live cricket match centre: a simulated match bowls one ball every
 
 Live link: https://krikbuzz-production-cad50ff7.up.railway.app
 
-Work in progress. Done so far: the ball simulator, the live score screen, catching up after a lost connection, and the API with logins, predictions and the leaderboard. The prediction screen, chat and the AI come next.
+Work in progress. Done so far: the ball simulator, the live score screen, catching up after a lost connection, logins, over predictions and the leaderboard. Chat and the AI come next.
 
 ## Run it locally
 
@@ -72,7 +72,7 @@ Fans guess how many runs the next over will bring: 0-5, 6-10 or 11+. The right r
 - An over that the innings cuts short doesn't count, and neither does one that's never bowled. The API calls those `void`.
 - The balls of old matches are deleted (the last 10 matches are kept), but predictions stay, so nobody loses points.
 
-The ranges and the points are in `backend/src/cricket/predictions.mjs`.
+The ranges and the points are in `backend/src/cricket/predictions.mjs`, which the server and the page share. The page's own part is in `frontend/src/fan/`: `api.js` sends the requests, `useAccount.js` keeps the login in the browser, and `usePredictions.js` makes the picks and asks for your points after each over. A pick shows as soon as you tap it, and goes back with a reason if the server refuses it.
 
 ## The live feed
 

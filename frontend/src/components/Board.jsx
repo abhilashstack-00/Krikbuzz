@@ -2,6 +2,7 @@
 // real grounds, with a plate on a hook for each digit.
 
 import { BallMark } from './BallMark.jsx';
+import { runsOff } from '../live/matchView.js';
 
 // `places` keeps room for bigger numbers, and shows an empty hook where there is no digit yet.
 // The digit is part of the key, so a plate that changes is a new one and swings into place.
@@ -51,7 +52,7 @@ function Situation({ match, view }) {
 
 function ThisOver({ balls }) {
   const toCome = 6 - balls.filter((b) => b.isLegal).length;
-  const runs = balls.reduce((sum, b) => sum + b.batRuns + b.extras, 0);
+  const runs = runsOff(balls);
   return (
     <div className="this-over">
       <h3>This over</h3>
@@ -89,12 +90,14 @@ function AtTheCrease({ batters, onStrike, bowler, players }) {
 
 const STATUS_TEXT = { connecting: 'Connecting', live: 'Live', reconnecting: 'Reconnecting' };
 
-export function Board({ match, view, status }) {
+// user is whoever is logged in, or null. children go at the foot of the board.
+export function Board({ match, view, status, user, onAccount, children }) {
   return (
     <section className="board" aria-label="Score">
       <header>
         <h1>Krikbuzz Live</h1>
         <p className={`status status-${status}`} role="status">{STATUS_TEXT[status]}</p>
+        <button type="button" className="account" onClick={onAccount}>{user ? user.name.split(' ')[0] : 'Log in'}</button>
       </header>
       {view ? (
         <>
@@ -104,6 +107,7 @@ export function Board({ match, view, status }) {
           <Situation match={match} view={view} />
           <ThisOver balls={view.thisOver} />
           <AtTheCrease batters={view.batters} onStrike={match.result ? null : view.onStrike} bowler={view.bowler} players={match.players} />
+          {children}
         </>
       ) : (
         <>

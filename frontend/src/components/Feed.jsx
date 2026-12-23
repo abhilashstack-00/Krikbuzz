@@ -23,8 +23,7 @@ function Entry({ entry }) {
 export function Feed({ match, view }) {
   const entries = feedEntries(match, view);
   return (
-    <section className="feed" aria-labelledby="feed-title">
-      <h2 id="feed-title">Ball by ball</h2>
+    <section className="feed" aria-label="Ball by ball">
       {entries.length === 0 && <p>The first ball is coming up.</p>}
       <ol>{entries.map((entry) => <Entry key={entry.key} entry={entry} />)}</ol>
     </section>
