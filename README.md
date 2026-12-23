@@ -38,7 +38,7 @@ npm run sim:dry -w backend -- --stats  # 500 matches: averages, and how often ea
 
 The load test watches your own server. Add an address to test another one: `npm run load-test -w backend -- https://krikbuzz-production-cad50ff7.up.railway.app`.
 
-The API, prediction and live feed tests use a second, throwaway database so they never touch your match data. Without one they're skipped. Create it once with `docker exec krikbuzz-pg createdb -U krikbuzz krikbuzz_test`, then uncomment `TEST_DATABASE_URL` in `backend/.env`.
+The API, prediction, chat and live feed tests use a second, throwaway database so they never touch your match data. Without one they're skipped. Create it once with `docker exec krikbuzz-pg createdb -U krikbuzz krikbuzz_test`, then uncomment `TEST_DATABASE_URL` in `backend/.env`.
 
 ## API
 
@@ -49,6 +49,8 @@ Everything is JSON under `/api`. To call a route that needs a login, send the to
 | `GET /api/health` | anyone | Whether the database is up, whether this server is bowling, and seconds since the last ball |
 | `GET /api/matches` | anyone | Each match with its teams, loop, live score and the next over you can predict |
 | `GET /api/matches/:id/scorecard` | anyone | The current loop's full scorecard, with player names |
+| `GET /api/matches/:id/chat` | anyone | The last 50 chat messages, oldest first |
+| `POST /api/matches/:id/chat` | logged in | Takes `{ text }` with 1 to 500 characters, sends it to everyone watching and returns the saved `{ message }` |
 | `POST /api/auth/register` | anyone | Takes `{ email, password, name }`, makes a fan account and returns `{ token, user }` |
 | `POST /api/auth/login` | anyone | Takes `{ email, password }` and returns `{ token, user }` |
 | `GET /api/auth/me` | logged in | The logged-in user |
@@ -57,7 +59,7 @@ Everything is JSON under `/api`. To call a route that needs a login, send the to
 | `GET /api/leaderboard` | anyone | `{ top, me }`: the 20 fans with the most points, and your own rank if you send a token |
 | `POST /api/admin/matches/:id/restart` | admins | Abandons the current loop. A new one starts on the next tick. |
 
-Errors come back as `{ "error": "..." }` with a status code: 400 for bad input, 401 when you're not logged in or the password is wrong, 403 when you're not an admin, 404 when there's no such thing, 409 when the email already has an account or the over you're predicting is locked or already predicted, and 429 after 10 wrong passwords in 15 minutes or 10 sign-ups in an hour from one IP address. Logging in correctly never counts, and neither does a sign-up form with a mistake in it.
+Errors come back as `{ "error": "..." }` with a status code: 400 for bad input, 401 when you're not logged in or the password is wrong, 403 when you're not an admin, 404 when there's no such thing, 409 when the email already has an account or the over you're predicting is locked or already predicted, 422 when a chat message or a new fan's name looks abusive, and 429 when it's too much: 10 wrong passwords in 15 minutes or 10 sign-ups in an hour from one IP address, or 5 chat messages in 10 seconds from one fan. Logging in correctly never counts, and neither does a sign-up form with a mistake in it.
 
 A token only holds the user id. The server looks up the role in the database on every request, so a change of role takes effect at once.
 
@@ -74,18 +76,29 @@ Fans guess how many runs the next over will bring: 0-5, 6-10 or 11+. The right r
 
 The ranges and the points are in `backend/src/cricket/predictions.mjs`, which the server and the page share. The page's own part is in `frontend/src/fan/`: `api.js` sends the requests, `useAccount.js` keeps the login in the browser, and `usePredictions.js` makes the picks and asks for your points after each over. A pick shows as soon as you tap it, and goes back with a reason if the server refuses it.
 
+## Chat
+
+Anyone can read the chat, and fans who are logged in can write in it. `backend/src/routes/chat.js` takes a new message through these steps:
+
+1. The fan's own limit, 5 messages in 10 seconds. Refused messages count too, so nobody can keep changing a word until it gets through.
+2. The word filter in `backend/src/moderation/`. Abuse gets a 422 and is never saved.
+3. The message is saved, and only then sent to everyone over the live feed.
+
+The word filter knows English, Hindi and Hinglish, and the usual disguises such as "f*ck", "b1tch" and "f u c k". It only looks for whole words. Otherwise it would refuse a message about the Wankhede stadium, and "catch chod diya", which means that someone dropped a catch. Insults like "idiot" are fine about a shot but not about another fan. New fans' names go through the same filter.
+
 ## The live feed
 
 The page gets every ball over a WebSocket on `/ws`. Watching needs no login. Each message is JSON with a `type`:
 
 | Type | When | What's in it |
 |---|---|---|
-| `snapshot` | first, for a new visitor | The match, every ball of the current loop and the leaderboard |
+| `snapshot` | first, for a new visitor | The match, every ball of the current loop, the leaderboard and the last 50 chat messages |
 | `replay` | first, for someone coming back | The same, but only the balls they missed |
 | `ball` | as soon as a ball is saved | The ball, its `seq` and the score |
 | `commentary` | after its ball | The text for the ball with that `seq`. It's a message of its own so that slow commentary can't hold up the score. |
 | `over_end`, `innings_end`, `match_end`, `loop_start` | when they happen | The over's runs, the innings total, the result, or the next toss |
 | `leaderboard` | after each full over | The 20 fans with the most points. Your own rank isn't in it, because everyone gets the same message. `GET /api/leaderboard` has that. |
+| `chat` | when a fan writes something | The message, with its `id`, the fan's name and the time. The fan who wrote it also gets it back from the API, so the page uses the `id` to show it once. |
 | `heartbeat` | every 10 s | Only the match id. It tells the page that the connection still works. |
 
 Every ball has a number, its `seq`, that goes up by one and never resets. That's what makes it possible to catch up. When a phone loses its signal, the page keeps the last score, says "Reconnecting" and tries again every few seconds. It connects to `/ws?lastSeq=123`, where 123 is the last ball it has, and the server does this:

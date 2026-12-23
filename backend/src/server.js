@@ -4,6 +4,7 @@
 //   npm start
 
 require('./env');
+const EventEmitter = require('node:events');
 const http = require('node:http');
 const path = require('node:path');
 const pool = require('./db/pool');
@@ -14,9 +15,11 @@ const { createLiveFeed } = require('./realtime/liveFeed');
 
 const port = Number(process.env.PORT) || 4000;
 const runner = new MatchRunner({ pool, ctx: loadContext() });
+const chat = new EventEmitter(); // carries new chat messages from the API to the live feed
 const app = createApp({
   pool,
   runner,
+  chat,
   jwtSecret: process.env.JWT_SECRET,
   trustProxy: process.env.TRUST_PROXY === '1',
   siteDir: path.join(__dirname, '../../frontend/dist'), // made by npm run build
@@ -28,7 +31,7 @@ server.on('error', (err) => {
   console.error('[api] could not start:', err.message);
   process.exit(1);
 });
-const feed = createLiveFeed({ server, pool, runner });
+const feed = createLiveFeed({ server, pool, runner, chat });
 server.listen(port, () => console.log(`[api] listening on port ${port}`));
 
 runner.on('loop_start', (e) => console.log(`[sim] loop ${e.loop} started at ball ${e.seq + 1}`));

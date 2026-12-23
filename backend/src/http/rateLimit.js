@@ -1,4 +1,5 @@
-// A small in-memory rate limiter: at most `max` requests per `windowMs` from each IP address.
+// A small in-memory rate limiter: at most `max` requests per `windowMs` from each visitor. `by`
+// says how to tell visitors apart: by IP address, or by user on routes that need a login.
 // The window starts with the first request and the count resets when it ends. The counts
 // live in this server's memory, which is enough while there is one server.
 //
@@ -10,34 +11,36 @@ const { HttpError } = require('./errors');
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function rateLimit({ windowMs, max, counts }) {
-  const addresses = new Map(); // ip -> { used, pending, resetAt }
+function rateLimit({ windowMs, max, counts, by = (req) => req.ip, problem = 'Too many attempts.' }) {
+  const visitors = new Map(); // who -> { used, pending, resetAt }
 
   // Forget windows that have ended, so the map doesn't grow forever. unref() lets the
   // process exit even though this timer is still set.
   setInterval(() => {
     const now = Date.now();
-    for (const [ip, a] of addresses) if (a.resetAt <= now) addresses.delete(ip);
+    for (const [who, v] of visitors) if (v.resetAt <= now) visitors.delete(who);
   }, windowMs).unref();
 
   return async (req, res, next) => {
-    let a = addresses.get(req.ip);
-    if (!a || a.resetAt <= Date.now()) {
-      a = { used: 0, pending: 0, resetAt: Date.now() + windowMs };
-      addresses.set(req.ip, a);
+    const who = by(req);
+    let v = visitors.get(who);
+    if (!v || v.resetAt <= Date.now()) {
+      v = { used: 0, pending: 0, resetAt: Date.now() + windowMs };
+      visitors.set(who, v);
     }
     // Requests still being answered might turn out to count. If they could use up what's
     // left, wait for them. Otherwise 50 wrong passwords sent together would all get through,
     // because none of them has failed yet.
-    while (a.pending > 0 && a.used + a.pending >= max) await sleep(20);
-    if (a.used >= max) {
-      const seconds = Math.max(1, Math.ceil((a.resetAt - Date.now()) / 1000));
-      throw new HttpError(429, `Too many attempts. Try again in ${Math.ceil(seconds / 60)} min.`, { 'Retry-After': String(seconds) });
+    while (v.pending > 0 && v.used + v.pending >= max) await sleep(20);
+    if (v.used >= max) {
+      const seconds = Math.max(1, Math.ceil((v.resetAt - Date.now()) / 1000));
+      const wait = seconds < 60 ? `${seconds} s` : `${Math.ceil(seconds / 60)} min`;
+      throw new HttpError(429, `${problem} Try again in ${wait}.`, { 'Retry-After': String(seconds) });
     }
-    a.pending += 1;
+    v.pending += 1;
     res.on('close', () => {
-      a.pending -= 1;
-      if (counts.includes(res.statusCode)) a.used += 1;
+      v.pending -= 1;
+      if (counts.includes(res.statusCode)) v.used += 1;
     });
     next();
   };

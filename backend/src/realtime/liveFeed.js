@@ -4,9 +4,9 @@
 // /ws?lastSeq=123, where 123 is the last ball they have. The first message they get is
 //   'snapshot'   the match and every ball of the current loop, for a new visitor
 //   'replay'     the match and only the balls after lastSeq, for someone coming back
-// Both also have the leaderboard. After that they get each message as it happens: 'ball',
-// 'commentary', 'over_end', 'innings_end', 'match_end' and 'loop_start', a new 'leaderboard'
-// after every full over, and a 'heartbeat' every 10 s.
+// Both also have the leaderboard and the last 50 chat messages. After that they get each message
+// as it happens: 'ball', 'commentary', 'over_end', 'innings_end', 'match_end', 'loop_start' and
+// 'chat', a new 'leaderboard' after every full over, and a 'heartbeat' every 10 s.
 //
 // Balls keep coming while the server is reading the missed ones from the database, so it
 // catches a client up in this order:
@@ -14,11 +14,12 @@
 //   2. read the balls it missed and send them
 //   3. send the messages held back, leaving out any ball that was already part of step 2
 // Joining the list after step 2 would be simpler, but a ball that landed in between would
-// be lost.
+// be lost. A chat message that lands in between can be sent twice, so the page goes by its id.
 
 const { WebSocketServer } = require('ws');
 const { describeBall } = require('../cricket/format');
 const { fromRow } = require('../db/balls');
+const { latestMessages } = require('../db/chat');
 const { loadMatch, matchFacts } = require('../db/matches');
 const { topFans } = require('../db/predictions');
 
@@ -32,7 +33,7 @@ function lastSeqFrom(url) {
   return /^\d{1,15}$/.test(value) ? Number(value) : null;
 }
 
-function createLiveFeed({ server, pool, runner, heartbeatMs = 10000 }) {
+function createLiveFeed({ server, pool, runner, chat, heartbeatMs = 10000 }) {
   const { matchId, ctx } = runner;
   const names = Object.fromEntries(Object.values(ctx.players).map((p) => [p.id, p.name]));
   // held: the messages held back during steps 1 and 2, or null once the client is live
@@ -66,12 +67,14 @@ function createLiveFeed({ server, pool, runner, heartbeatMs = 10000 }) {
     const latestSeq = Number(match.m.last_seq);
     const missed = lastSeq === null ? null : await missedBalls(lastSeq, latestSeq);
     const leaderboard = await topFans(pool);
+    const messages = await latestMessages(pool, matchId);
     client.socket.send(JSON.stringify({
       type: missed ? 'replay' : 'snapshot',
       seq: latestSeq,
       match: { ...matchFacts(match), players: names },
       balls: (missed ?? match.balls).map((b) => ({ ...b, commentary: b.commentary ?? describeBall(ctx, b) })),
       leaderboard,
+      chat: messages,
     }));
 
     client.lastSeq = latestSeq;
@@ -127,6 +130,10 @@ function createLiveFeed({ server, pool, runner, heartbeatMs = 10000 }) {
       // over sends the whole leaderboard again.
       console.error('[ws] could not read the leaderboard:', err.message);
     }
+  });
+
+  chat.on('message', (message) => {
+    if (message.matchId === matchId) broadcast('chat', message);
   });
 
   // Each side has to notice when the other has gone, because a phone that loses its signal
