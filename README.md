@@ -79,7 +79,7 @@ The ranges and the points are in `backend/src/cricket/predictions.mjs`, which th
 
 ## Commentary
 
-The commentary on a ball comes in two halves. First there's a plain line that says what happened, such as "Bhutia to Menon, FOUR". The server makes it from the ball itself and sends it straight away. After the over, an AI adds a sentence to each of its balls that says how it happened, such as "Short and wide, cut away past point." The simulator only decides the runs and the wickets, so the AI makes up the shot and the fielder.
+The commentary on a ball comes in two halves. First there's a plain line that says what happened, such as "Bhutia to Menon, FOUR". The server makes it from the ball itself and sends it straight away. After the over, an AI adds a sentence to each of its balls that says how it happened, such as "Short and wide, cut away past point." The simulator only decides the runs and the wickets, so the AI makes up the shot and the fielder, and a note on the page says so.
 
 `backend/src/commentary/commentator.js` does this when an over ends:
 

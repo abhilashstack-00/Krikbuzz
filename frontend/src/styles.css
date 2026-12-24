@@ -326,11 +326,13 @@ button { cursor: pointer; }
 .feed-ball {
   display: grid;
   grid-template-columns: 2.875rem auto 1fr;
-  align-items: center;
   gap: 0.625rem;
-  padding: 0.3rem 0;
+  padding: 0.4rem 0;
 }
-.feed-number { color: var(--ink-soft); }
+/* The middle of the first line is as high as the middle of the ball's mark. */
+.feed-number, .feed-ball div { padding-top: calc((1.875rem - 1lh) / 2); }
+.feed-number, .feed-ai, .feed-note { color: var(--ink-soft); }
+.feed-note { margin-bottom: 0.5rem; }
 /* The ball that has just been bowled */
 .feed li:first-child.feed-ball { font-size: 1.25rem; font-weight: 600; line-height: 1.25; padding-bottom: 0.6rem; }
 
