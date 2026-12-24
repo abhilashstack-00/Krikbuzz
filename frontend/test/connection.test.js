@@ -13,8 +13,10 @@ let page;
 class FakeSocket {
   constructor(url) {
     this.url = url;
+    this.sent = [];
     sockets.push(this);
   }
+  send(text) { this.sent.push(text); }
   close() { this.closed = true; }
   says(message) { this.onmessage?.({ data: JSON.stringify(message) }); }
   drops() { this.onclose?.(); }
@@ -112,6 +114,19 @@ test('retryNow skips the wait, but leaves a working connection alone', () => {
   page.retryNow();
   mock.timers.tick(20000);
   assert.equal(sockets.length, 2, 'the wait it skipped is cancelled too');
+});
+
+test('the server hears whether the tab is in front, and hears it again after a break', () => {
+  page.setVisibility('hidden'); // before the connection is there, for a tab opened in the background
+  assert.deepEqual(sockets[0].sent, []);
+  sockets[0].says(snapshot(5));
+  page.setVisibility('visible');
+  page.setVisibility('hidden');
+  assert.deepEqual(sockets[0].sent, ['hidden', 'visible', 'hidden']);
+  sockets[0].drops();
+  mock.timers.tick(500);
+  sockets[1].says(snapshot(5));
+  assert.deepEqual(sockets[1].sent, ['hidden']);
 });
 
 test('close stops it for good', () => {

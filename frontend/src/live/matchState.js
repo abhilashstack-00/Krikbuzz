@@ -24,7 +24,7 @@ export function applyMessage(match, message) {
       return { ...match, balls: [...match.balls, message] };
 
     case 'commentary':
-      return { ...match, balls: match.balls.map((b) => (b.seq === message.seq ? { ...b, commentary: message.text } : b)) };
+      return { ...match, balls: match.balls.map((b) => (b.seq === message.seq ? { ...b, commentary: message.text, ai: message.ai } : b)) };
 
     case 'leaderboard':
       return { ...match, leaderboard: message.top };

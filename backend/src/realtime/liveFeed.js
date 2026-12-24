@@ -6,7 +6,11 @@
 //   'replay'     the match and only the balls after lastSeq, for someone coming back
 // Both also have the leaderboard and the last 50 chat messages. After that they get each message
 // as it happens: 'ball', 'commentary', 'over_end', 'innings_end', 'match_end', 'loop_start' and
-// 'chat', a new 'leaderboard' after every full over, and a 'heartbeat' every 10 s.
+// 'chat', a new 'leaderboard' after every full over, and a 'heartbeat' every 10 s. 'commentary'
+// comes right behind each ball with a plain line, and again when the AI has added its sentence.
+//
+// The page only ever says one thing: 'hidden' when its tab goes to the background, and 'visible'
+// when it's back. The AI doesn't write for a tab that nobody is looking at.
 //
 // Balls keep coming while the server is reading the missed ones from the database, so it
 // catches a client up in this order:
@@ -33,23 +37,24 @@ function lastSeqFrom(url) {
   return /^\d{1,15}$/.test(value) ? Number(value) : null;
 }
 
-function createLiveFeed({ server, pool, runner, chat, heartbeatMs = 10000 }) {
+function createLiveFeed({ server, pool, runner, chat, commentary, heartbeatMs = 10000 }) {
   const { matchId, ctx } = runner;
   const names = Object.fromEntries(Object.values(ctx.players).map((p) => [p.id, p.name]));
   // held: the messages held back during steps 1 and 2, or null once the client is live
-  const clients = new Set(); // { socket, held, lastSeq, heardAt }
+  const clients = new Set(); // { socket, held, lastSeq, heardAt, hidden }
 
   const wss = new WebSocketServer({
     server,
     path: '/ws',
     clientTracking: false,
-    maxPayload: 1024, // clients have nothing to say here, so a big message is a mistake or an attack
+    maxPayload: 1024, // clients have next to nothing to say, so a big message is a mistake or an attack
     closeTimeout: 2000, // on shutdown, don't wait the usual 30 s for a phone that has lost its signal
   });
 
   wss.on('connection', (socket, req) => {
-    const client = { socket, held: [], lastSeq: 0, heardAt: Date.now() };
+    const client = { socket, held: [], lastSeq: 0, heardAt: Date.now(), hidden: false };
     clients.add(client);
+    socket.on('message', (data) => { client.hidden = data.toString() === 'hidden'; });
     socket.on('pong', () => { client.heardAt = Date.now(); });
     socket.on('close', () => clients.delete(client));
     // ws already hangs up on a client that sends something broken. But an 'error' event that
@@ -72,10 +77,17 @@ function createLiveFeed({ server, pool, runner, chat, heartbeatMs = 10000 }) {
       type: missed ? 'replay' : 'snapshot',
       seq: latestSeq,
       match: { ...matchFacts(match), players: names },
-      balls: (missed ?? match.balls).map((b) => ({ ...b, commentary: b.commentary ?? describeBall(ctx, b) })),
+      balls: (missed ?? match.balls).map((b) => ({ ...b, commentary: describeBall(ctx, b) })),
       leaderboard,
       chat: messages,
     }));
+    // The AI writes about an over after its last ball, so a returning client may not have its
+    // sentences for the last balls it saw. Twenty balls is two overs, with room for wides.
+    if (missed) {
+      for (const ball of match.balls.filter((b) => b.ai && b.seq <= lastSeq && b.seq > lastSeq - 20)) {
+        client.socket.send(JSON.stringify({ type: 'commentary', ...commentaryOn(ball) }));
+      }
+    }
 
     client.lastSeq = latestSeq;
     const { held } = client;
@@ -94,6 +106,9 @@ function createLiveFeed({ server, pool, runner, chat, heartbeatMs = 10000 }) {
     // seq never skips a number, so too few rows means the oldest ones have been deleted.
     return rows.length === count ? rows.map(fromRow) : null;
   }
+
+  // ai is only there once the AI has written its sentence.
+  const commentaryOn = (ball) => ({ matchId, seq: ball.seq, text: describeBall(ctx, ball), ai: ball.ai });
 
   function deliver(client, { type, seq, json }) {
     if (type === 'ball') {
@@ -115,8 +130,9 @@ function createLiveFeed({ server, pool, runner, chat, heartbeatMs = 10000 }) {
   runner.on('ball', (ball) => {
     broadcast('ball', ball);
     // A message of its own, so slow commentary can never hold up the score.
-    broadcast('commentary', { matchId, seq: ball.seq, text: describeBall(ctx, ball) });
+    broadcast('commentary', commentaryOn(ball));
   });
+  commentary.on('written', (ball) => broadcast('commentary', commentaryOn(ball)));
   for (const type of ['over_end', 'innings_end', 'match_end', 'loop_start']) {
     runner.on(type, (event) => broadcast(type, event));
   }
@@ -153,7 +169,7 @@ function createLiveFeed({ server, pool, runner, chat, heartbeatMs = 10000 }) {
     for (const { socket } of clients) socket.close(1012, 'The server is restarting');
   }
 
-  return { close };
+  return { close, isWatched: () => [...clients].some((client) => !client.hidden) };
 }
 
 module.exports = { createLiveFeed };

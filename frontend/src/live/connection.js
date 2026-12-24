@@ -16,6 +16,7 @@ export function connect({ url, onMessage, onStatus }) {
   let lastSeq = null;
   let failures = 0; // tries in a row that haven't worked
   let live = false;
+  let visibility = 'visible';
   let retryTimer;
   let silenceTimer;
 
@@ -41,7 +42,14 @@ export function connect({ url, onMessage, onStatus }) {
       live = true;
       failures = 0;
       onStatus('live');
+      setVisibility(visibility); // the server doesn't know this connection yet
     }
+  }
+
+  // Tells the server whether anyone is looking: 'visible', or 'hidden' for a tab in the background.
+  function setVisibility(state) {
+    visibility = state;
+    if (live) socket.send(state);
   }
 
   function waitForSilence() {
@@ -77,5 +85,5 @@ export function connect({ url, onMessage, onStatus }) {
   }
 
   open();
-  return { lost, retryNow, close };
+  return { lost, retryNow, setVisibility, close };
 }

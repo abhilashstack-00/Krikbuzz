@@ -1,5 +1,5 @@
-// Short plain-text descriptions of a ball: used for the console log, and later as the
-// template commentary when the AI is slow, over quota or down.
+// Says what happened on a ball in a few plain words. It's the first half of the commentary, and all
+// of it when the AI has nothing to add (see src/commentary/).
 
 const lastName = (player) => player.name.split(' ').slice(-1)[0];
 

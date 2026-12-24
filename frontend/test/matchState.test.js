@@ -13,9 +13,13 @@ const start = { type: 'snapshot', seq: 11, match: facts(4), balls: [ball(10), ba
 const nextToss = { type: 'loop_start', seq: 11, loop: 5, tossWinner: 'hhk', tossDecision: 'bowl', battingFirst: 'ccy' };
 
 test('live balls are added to the snapshot, and their commentary comes later', () => {
-  const match = play(start, ball(12), ball(13), { type: 'commentary', seq: 12, text: 'Four!' });
+  const commentary = { type: 'commentary', seq: 12, text: 'Four!' };
+  const match = play(start, ball(12), ball(13), commentary);
   assert.deepEqual(seqs(match), [10, 11, 12, 13]);
   assert.deepEqual(match.balls.map((b) => b.commentary), [undefined, undefined, 'Four!', undefined]);
+  // After the over it comes again, with what the AI has added.
+  const later = applyMessage(match, { ...commentary, ai: 'Cut away past point.' });
+  assert.deepEqual(later.balls.map((b) => b.ai), [undefined, undefined, 'Cut away past point.', undefined]);
 });
 
 test('a replay fills the gap', () => {

@@ -9,6 +9,8 @@ const http = require('node:http');
 const path = require('node:path');
 const pool = require('./db/pool');
 const { loadContext } = require('./seed');
+const { createGemini } = require('./ai/gemini');
+const { startCommentator } = require('./commentary/commentator');
 const { createAiCheck } = require('./moderation/aiCheck');
 const { createModerator } = require('./moderation/moderator');
 const { hasAbuse } = require('./moderation/wordFilter');
@@ -18,12 +20,14 @@ const { createLiveFeed } = require('./realtime/liveFeed');
 
 const port = Number(process.env.PORT) || 4000;
 const runner = new MatchRunner({ pool, ctx: loadContext() });
-const chat = new EventEmitter(); // carries new chat messages from the API to the live feed
+// These carry news to the live feed: new chat messages from the API, and what the AI writes.
+const chat = new EventEmitter();
+const commentary = new EventEmitter();
 
 // The chat's messages go past the word filter and an AI, or only the word filter when there's no key.
 const aiKey = process.env.GEMINI_API_KEY;
 const isAbusive = aiKey ? createModerator({ askAI: createAiCheck({ apiKey: aiKey }) }) : hasAbuse;
-if (!aiKey) console.log('[chat] GEMINI_API_KEY is not set, so only the word filter checks messages');
+if (!aiKey) console.log('[ai] GEMINI_API_KEY is not set: only the word filter checks the chat, and the commentary has no AI');
 
 const app = createApp({
   pool,
@@ -41,7 +45,8 @@ server.on('error', (err) => {
   console.error('[api] could not start:', err.message);
   process.exit(1);
 });
-const feed = createLiveFeed({ server, pool, runner, chat });
+const feed = createLiveFeed({ server, pool, runner, chat, commentary });
+if (aiKey) startCommentator({ pool, runner, commentary, ask: createGemini({ apiKey: aiKey }), isWatched: feed.isWatched });
 server.listen(port, () => console.log(`[api] listening on port ${port}`));
 
 runner.on('loop_start', (e) => console.log(`[sim] loop ${e.loop} started at ball ${e.seq + 1}`));

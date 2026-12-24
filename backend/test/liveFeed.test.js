@@ -62,7 +62,7 @@ describe('Live feed', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () =>
   async function serve(options) {
     const server = http.createServer().listen(0, '127.0.0.1');
     await once(server, 'listening');
-    const feed = createLiveFeed({ server, pool, runner, chat: new EventEmitter(), ...options });
+    const feed = createLiveFeed({ server, pool, runner, chat: new EventEmitter(), commentary: new EventEmitter(), ...options });
     servers.push({ server, feed });
     const { port } = server.address();
     return { server, feed, port, url: `ws://127.0.0.1:${port}/ws` };

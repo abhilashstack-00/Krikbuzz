@@ -4,7 +4,7 @@ A mobile-first live cricket match centre: a simulated match bowls one ball every
 
 Live link: https://krikbuzz-production-cad50ff7.up.railway.app
 
-Work in progress. Done so far: the ball simulator, the live score screen, catching up after a lost connection, logins, over predictions, the leaderboard and the chat. AI commentary comes next.
+Work in progress. Done so far: the ball simulator, the live score screen, catching up after a lost connection, logins, over predictions, the leaderboard, the chat and the AI commentary. Asking an AI about the match comes next.
 
 ## Run it locally
 
@@ -77,6 +77,20 @@ Fans guess how many runs the next over will bring: 0-5, 6-10 or 11+. The right r
 
 The ranges and the points are in `backend/src/cricket/predictions.mjs`, which the server and the page share. The page's own part is in `frontend/src/fan/`: `api.js` sends the requests, `useAccount.js` keeps the login in the browser, and `usePredictions.js` makes the picks and asks for your points after each over. A pick shows as soon as you tap it, and goes back with a reason if the server refuses it.
 
+## Commentary
+
+The commentary on a ball comes in two halves. First there's a plain line that says what happened, such as "Bhutia to Menon, FOUR". The server makes it from the ball itself and sends it straight away. After the over, an AI adds a sentence to each of its balls that says how it happened, such as "Short and wide, cut away past point." The simulator only decides the runs and the wickets, so the AI makes up the shot and the fielder.
+
+`backend/src/commentary/commentator.js` does this when an over ends:
+
+1. It asks the AI about all the balls in one request. Asking after every ball would take up to 28,800 requests a day, and the free plan allows 500 for each model. Only the over goes to Google, nothing about the fans.
+2. It checks the answer. There has to be one sentence for every ball. A sentence with a number or a player's name in it is left out, because the AI could get those wrong.
+3. It saves the sentences, and only then sends them to everyone watching.
+
+The score never waits for any of this. When the AI is slow, busy or over its limit, the plain lines are there anyway. `backend/src/ai/gemini.js` asks a second model if the first has no answer, and leaves a model that failed alone for a minute.
+
+The AI only writes while someone is looking. The page sends `hidden` when its tab goes to the background and `visible` when it's back, so a forgotten tab doesn't use up the requests. The two models have 1,000 a day, enough for about five hours of watching. Someone who arrives after a quiet spell gets the last over written up at the next ball.
+
 ## Chat
 
 Anyone can read the chat, and fans who are logged in can write in it. `backend/src/routes/chat.js` takes a new message through these steps:
@@ -99,7 +113,7 @@ The page gets every ball over a WebSocket on `/ws`. Watching needs no login. Eac
 | `snapshot` | first, for a new visitor | The match, every ball of the current loop, the leaderboard and the last 50 chat messages |
 | `replay` | first, for someone coming back | The same, but only the balls they missed |
 | `ball` | as soon as a ball is saved | The ball, its `seq` and the score |
-| `commentary` | after its ball | The text for the ball with that `seq`. It's a message of its own so that slow commentary can't hold up the score. |
+| `commentary` | right behind each ball, and again after the over | The ball's `seq` and its plain line in `text`. The second time, the AI's sentence is in `ai`. It's a message of its own so that slow commentary can't hold up the score. |
 | `over_end`, `innings_end`, `match_end`, `loop_start` | when they happen | The over's runs, the innings total, the result, or the next toss |
 | `leaderboard` | after each full over | The 20 fans with the most points. Your own rank isn't in it, because everyone gets the same message. `GET /api/leaderboard` has that. |
 | `chat` | when a fan writes something | The message, with its `id`, the fan's name and the time. The fan who wrote it also gets it back from the API, so the page uses the `id` to show it once. |

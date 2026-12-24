@@ -83,7 +83,7 @@ CREATE TABLE IF NOT EXISTS balls (
   is_legal     BOOLEAN NOT NULL,
   wicket_kind  TEXT CHECK (wicket_kind IN ('caught', 'bowled', 'lbw', 'runout', 'stumped')),
   dismissed    TEXT REFERENCES players(id),
-  commentary   TEXT, -- filled in a moment later by the AI (or a template), sent as its own message
+  commentary   TEXT, -- the sentence the AI adds after the over, or NULL if it didn't write one
   created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (match_id, seq),
   CHECK (is_legal = (extra_type IS NULL)),

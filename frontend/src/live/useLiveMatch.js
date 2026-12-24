@@ -12,15 +12,19 @@ export function useLiveMatch() {
   useEffect(() => {
     const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
     const feed = connect({ url: `${scheme}://${location.host}/ws`, onMessage, onStatus });
+    feed.setVisibility(document.visibilityState);
     // The browser often knows about a lost or returning signal before the connection does.
-    const onVisible = () => { if (!document.hidden) feed.retryNow(); };
+    const onVisibility = () => {
+      feed.setVisibility(document.visibilityState);
+      if (!document.hidden) feed.retryNow();
+    };
     window.addEventListener('offline', feed.lost);
     window.addEventListener('online', feed.retryNow);
-    document.addEventListener('visibilitychange', onVisible);
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       window.removeEventListener('offline', feed.lost);
       window.removeEventListener('online', feed.retryNow);
-      document.removeEventListener('visibilitychange', onVisible);
+      document.removeEventListener('visibilitychange', onVisibility);
       feed.close();
     };
   }, []);

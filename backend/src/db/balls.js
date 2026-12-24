@@ -27,7 +27,15 @@ const fromRow = (r) => ({
   isLegal: r.is_legal,
   wicketKind: r.wicket_kind,
   dismissed: r.dismissed,
-  commentary: r.commentary,
+  ai: r.commentary, // null until the AI has written about it
 });
 
-module.exports = { INSERT_BALL, insertParams, fromRow };
+// Adds the AI's sentences to balls that were saved without them.
+const saveCommentary = (pool, matchId, balls) => pool.query(
+  `UPDATE balls SET commentary = written.ai
+     FROM unnest($2::bigint[], $3::text[]) AS written (seq, ai)
+    WHERE balls.match_id = $1 AND balls.seq = written.seq`,
+  [matchId, balls.map((b) => b.seq), balls.map((b) => b.ai)]
+);
+
+module.exports = { INSERT_BALL, insertParams, fromRow, saveCommentary };

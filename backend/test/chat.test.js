@@ -38,7 +38,7 @@ describe('Chat', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () => {
     await pool.query("DELETE FROM users WHERE email LIKE '%@chat-test.local'");
     runner = new MatchRunner({ pool, ctx: loadContext() }); // never started, because the chat doesn't need a ball
     api = await serve(createApp({ pool, runner, chat, jwtSecret: JWT_SECRET, rateLimits: { chat: { windowMs: 1000 } } }));
-    feed = createLiveFeed({ server: api.server, pool, runner, chat });
+    feed = createLiveFeed({ server: api.server, pool, runner, chat, commentary: new EventEmitter() });
   });
 
   beforeEach(() => pool.query('DELETE FROM chat_messages'));
@@ -130,7 +130,7 @@ describe('Chat', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () => {
       },
     };
     const server = http.createServer().listen(0);
-    const busyFeed = createLiveFeed({ server, pool: busyPool, runner, chat });
+    const busyFeed = createLiveFeed({ server, pool: busyPool, runner, chat, commentary: new EventEmitter() });
     t.after(() => { busyFeed.close(); server.close(); });
     await once(server, 'listening');
     const { messages } = await watch(server);
