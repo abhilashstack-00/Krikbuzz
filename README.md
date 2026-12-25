@@ -168,5 +168,5 @@ The live link is one Railway service that runs everything, with a Railway Postgr
 | Pre-deploy command | `npm run db:setup` | Brings the tables up to date before the new server starts |
 | Start command | `node backend/src/server.js` | With `npm start`, Railway's stop signal goes to npm and the server never hears it, so it's cut off instead of finishing what it's doing |
 | `DATABASE_URL`, `JWT_SECRET`, `GEMINI_API_KEY` | secret | `backend/.env.example` explains them |
-| `TRUST_PROXY` | `1` | Gives the login limits each visitor's own IP address instead of the proxy's |
+| `TRUST_PROXY` | `1` | The limits on logins, sign-ups and questions count each visitor by their own IP address. Without it they'd count Railway's proxies, which visitors share |
 | `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` | `10` | The time an old server gets to finish |

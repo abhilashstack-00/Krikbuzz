@@ -175,6 +175,23 @@ describe('HTTP API', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () => 
     }
   });
 
+  test("behind the host's proxies, each visitor still has their own limit", async () => {
+    const strict = await serve(createApp({ pool, runner, jwtSecret: JWT_SECRET, trustProxy: true, rateLimits: { login: { max: 2 } } }));
+    try {
+      // The host puts the visitor's address first. Behind it comes the address of its own machine
+      // that passed the request on, which can be another one each time.
+      const wrongPassword = async (visitor, machine) => (await strict.call('POST', '/api/auth/login', {
+        body: { email: fan.email, password: 'wrong password' }, headers: { 'x-forwarded-for': `${visitor}, ${machine}` },
+      })).status;
+      assert.equal(await wrongPassword('203.0.113.1', '198.51.100.1'), 401);
+      assert.equal(await wrongPassword('203.0.113.1', '198.51.100.2'), 401);
+      assert.equal(await wrongPassword('203.0.113.1', '198.51.100.3'), 429, 'the same visitor, through a third machine');
+      assert.equal(await wrongPassword('203.0.113.2', '198.51.100.1'), 401, 'someone else, through the first machine');
+    } finally {
+      strict.stop();
+    }
+  });
+
   test('the sign-up limit counts accounts, not mistakes in the form', async () => {
     const strict = await serve(createApp({ pool, runner, jwtSecret: JWT_SECRET, rateLimits: { register: { max: 1 } } }));
     try {

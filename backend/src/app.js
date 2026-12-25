@@ -25,9 +25,10 @@ function createApp({
   const auth = createAuth({ pool, jwtSecret });
   const app = express();
   app.disable('x-powered-by');
-  // Behind a host's proxy, req.ip would be the proxy's address for every visitor. This makes
-  // Express take the visitor's address from X-Forwarded-For instead. The rate limits need it.
-  if (trustProxy) app.set('trust proxy', 1);
+  // Behind a host's proxies, req.ip would be the address of one of them. The rate limits need the
+  // visitor's own, which is the first one in X-Forwarded-For. Only turn this on if the host throws away
+  // what visitors write in that header themselves, as Railway does. Otherwise they can fake an address.
+  if (trustProxy) app.set('trust proxy', true);
   app.use(express.json({ limit: '10kb' }));
 
   // For uptime monitors: can we reach the database, is this server bowling, and how long

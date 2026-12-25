@@ -15,8 +15,8 @@ async function serve(app) {
   await once(server, 'listening');
   const base = `http://127.0.0.1:${server.address().port}`;
 
-  async function call(method, path, { token, body, rawBody } = {}) {
-    const headers = {};
+  async function call(method, path, { token, body, rawBody, headers: extra } = {}) {
+    const headers = { ...extra };
     if (token) headers.authorization = `Bearer ${token}`;
     if (body !== undefined || rawBody !== undefined) headers['content-type'] = 'application/json';
     const res = await fetch(base + path, { method, headers, body: rawBody ?? (body === undefined ? undefined : JSON.stringify(body)) });
