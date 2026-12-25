@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const http = require('node:http');
 const { setTimeout: sleep } = require('node:timers/promises');
+const { createDecisions } = require('../src/ai/decisions');
 const { createAiCheck } = require('../src/moderation/aiCheck');
 const { createModerator } = require('../src/moderation/moderator');
 
@@ -65,7 +66,7 @@ test('what goes to Google, and what its answers mean', async (t) => {
   }).listen(0, '127.0.0.1');
   t.after(() => google.close());
   await once(google, 'listening');
-  const askAI = createAiCheck({ apiKey: 'a-key', url: `http://127.0.0.1:${google.address().port}` });
+  const askAI = createAiCheck({ decide: createDecisions({ apiKey: 'a-key', url: `http://127.0.0.1:${google.address().port}` }) });
   const ask = (status, body) => {
     reply = { status, body: typeof body === 'string' ? body : JSON.stringify(body) };
     return askAI('What a shot!', AbortSignal.timeout(2000));
@@ -82,6 +83,6 @@ test('what goes to Google, and what its answers mean', async (t) => {
   assert.equal(await ask(400, { error: { code: 'prohibited_content', message: 'Input blocked' } }), 1);
   // Anything else is a problem with the service, and says nothing about the message.
   await assert.rejects(ask(429, { error: { code: 429, message: 'Too many requests' } }), /429: Too many requests/);
-  await assert.rejects(ask(200, { answers: {} }), /200: no score/);
+  await assert.rejects(ask(200, { answers: {} }), /200: nothing about "abusive"/);
   await assert.rejects(ask(502, '<html>Bad gateway</html>'));
 });

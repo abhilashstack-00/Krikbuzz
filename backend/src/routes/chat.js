@@ -8,10 +8,9 @@ const express = require('express');
 const { latestMessages, saveMessage } = require('../db/chat');
 const { HttpError } = require('../http/errors');
 const { rateLimit } = require('../http/rateLimit');
+const { readText } = require('../http/readText');
 
 const MAX_LENGTH = 500;
-// Matches if there's anything to see. Some characters are invisible without being spaces.
-const VISIBLE = /[^\s\p{Cc}\p{Cf}]/u;
 
 function chatRoutes({ pool, auth, chat, isAbusive, rateLimits }) {
   const router = express.Router({ mergeParams: true });
@@ -37,10 +36,7 @@ function chatRoutes({ pool, auth, chat, isAbusive, rateLimits }) {
   });
 
   router.post('/', auth.requireUser, messageLimit, async (req, res) => {
-    const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
-    if (!VISIBLE.test(text)) throw new HttpError(400, 'Write a message first');
-    // Counted the way people count. For JavaScript's own length, one emoji is 2 or more.
-    if ([...text].length > MAX_LENGTH) throw new HttpError(400, `Messages can be up to ${MAX_LENGTH} characters long`);
+    const text = readText(req.body?.text, 'message', MAX_LENGTH);
     if (await isAbusive(text)) throw new HttpError(422, "That looks abusive, so it wasn't sent. Reword it and try again.");
 
     const message = await saveMessage(pool, req.params.id, req.user, text);

@@ -24,6 +24,12 @@ async function loadMatch(pool, id) {
   return { m, teams: new Map(teams.map((t) => [t.id, t])), balls: balls.map(fromRow) };
 }
 
+// Everyone in the two teams. m is the match's row from loadMatch().
+async function loadPlayers(pool, m) {
+  const { rows } = await pool.query('SELECT id, name, team_id AS team FROM players WHERE team_id = ANY($1)', [[m.home_team, m.away_team]]);
+  return rows;
+}
+
 // The facts about a match that the balls can't tell you. battingFirst and toss are null until
 // the demo starts for the first time.
 function matchFacts({ m, teams }) {
@@ -58,4 +64,4 @@ function summary({ m, teams, balls }, innings) {
   };
 }
 
-module.exports = { loadMatch, matchFacts, summary };
+module.exports = { loadMatch, loadPlayers, matchFacts, summary };

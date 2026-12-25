@@ -6,7 +6,7 @@
 
 const express = require('express');
 const { buildScorecard } = require('../cricket/scorecard.mjs');
-const { loadMatch, summary } = require('../db/matches');
+const { loadMatch, loadPlayers, summary } = require('../db/matches');
 const { HttpError } = require('../http/errors');
 
 function matchRoutes({ pool }) {
@@ -25,8 +25,7 @@ function matchRoutes({ pool }) {
   router.get('/:id/scorecard', async (req, res) => {
     const data = await loadMatch(pool, req.params.id);
     if (!data) throw new HttpError(404, 'No match with that id');
-    const { rows: players } = await pool.query('SELECT id, name FROM players WHERE team_id = ANY($1)', [[data.m.home_team, data.m.away_team]]);
-    const names = new Map(players.map((p) => [p.id, p.name]));
+    const names = new Map((await loadPlayers(pool, data.m)).map((p) => [p.id, p.name]));
     const innings = buildScorecard(data.balls);
     res.json({
       ...summary(data, innings),

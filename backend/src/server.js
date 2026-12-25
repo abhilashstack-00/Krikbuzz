@@ -9,6 +9,7 @@ const http = require('node:http');
 const path = require('node:path');
 const pool = require('./db/pool');
 const { loadContext } = require('./seed');
+const { createDecisions } = require('./ai/decisions');
 const { createGemini } = require('./ai/gemini');
 const { startCommentator } = require('./commentary/commentator');
 const { createAiCheck } = require('./moderation/aiCheck');
@@ -24,10 +25,11 @@ const runner = new MatchRunner({ pool, ctx: loadContext() });
 const chat = new EventEmitter();
 const commentary = new EventEmitter();
 
-// The chat's messages go past the word filter and an AI, or only the word filter when there's no key.
+// Without a key there's no AI, and only the word filter checks the chat.
 const aiKey = process.env.GEMINI_API_KEY;
-const isAbusive = aiKey ? createModerator({ askAI: createAiCheck({ apiKey: aiKey }) }) : hasAbuse;
-if (!aiKey) console.log('[ai] GEMINI_API_KEY is not set: only the word filter checks the chat, and the commentary has no AI');
+if (!aiKey) console.log('[ai] GEMINI_API_KEY is not set, so the site runs without its AI features');
+const decide = createDecisions({ apiKey: aiKey });
+const isAbusive = aiKey ? createModerator({ askAI: createAiCheck({ decide }) }) : hasAbuse;
 
 const app = createApp({
   pool,

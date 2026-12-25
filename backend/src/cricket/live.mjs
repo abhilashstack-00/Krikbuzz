@@ -23,6 +23,13 @@ export function currentScore(innings, { oversPerInnings, battingFirst, bowlingFi
   return scoreOf(second, target);
 }
 
+// A wide or a no-ball has to be bowled again, so neither can end an over.
+export const endsOver = (ball) => ball.isLegal && ball.ball === 6;
+
+// Who faces the next ball, unless the last one got someone out. The batters change ends after an odd
+// number of runs, and again at the end of an over.
+export const onStrike = (last) => ((last.batRuns % 2 === 1) !== endsOver(last) ? last.nonStriker : last.striker);
+
 // The over fans can predict now. It opens while the over before it is being bowled and
 // locks at its own first ball, so it's always the over after the last ball.
 // Overs count from 0. Returns null when there's nothing left to predict.

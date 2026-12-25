@@ -5,6 +5,7 @@
 //   npm run try-ai      needs GEMINI_API_KEY in backend/.env
 
 require('../src/env');
+const { createDecisions } = require('../src/ai/decisions');
 const { createAiCheck } = require('../src/moderation/aiCheck');
 const { SURE_ENOUGH } = require('../src/moderation/moderator');
 
@@ -57,7 +58,7 @@ const HARMLESS = [
 ];
 
 async function main() {
-  const askAI = createAiCheck({ apiKey: process.env.GEMINI_API_KEY });
+  const askAI = createAiCheck({ decide: createDecisions({ apiKey: process.env.GEMINI_API_KEY }) });
   let wrong = 0;
   async function check(heading, messages, abusive) {
     console.log(heading);
