@@ -14,7 +14,7 @@ function adminRoutes({ runner, auth }) {
     // snapshot() is empty while this server waits for another one to let go of the match.
     if (!runner.snapshot()) throw new HttpError(503, 'The simulator is not running on this server right now');
     runner.requestRestart('Abandoned: restarted by an admin');
-    res.status(202).json({ message: 'Restarting. A new loop starts on the next tick, within 30 seconds.' });
+    res.status(202).json({ message: 'Done. The next ball will be the first of a new match.' });
   });
 
   return router;

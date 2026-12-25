@@ -47,7 +47,7 @@ export function App() {
           </Activity>
         </div>
       )}
-      {showAccount && <AccountDialog account={account} onClose={() => setShowAccount(false)} />}
+      {showAccount && <AccountDialog account={account} matchId={match?.id} onClose={() => setShowAccount(false)} />}
       {/* Reads each ball out to people using a screen reader. */}
       <p className="sr-only" aria-live="polite">{last?.commentary && `${last.commentary}. ${view.runs} for ${view.wickets}.`}</p>
     </main>

@@ -13,6 +13,7 @@ It's still being built. So far it:
 - has a chat, where a word filter and an AI keep abuse out.
 - adds commentary: a plain line for every ball, and after the over a sentence from an AI on how it happened.
 - answers questions about the match, in the language they're asked in. An AI words the answers, but the numbers come from the database.
+- lets an admin restart the match for everyone: log in, then tap your name at the top right.
 
 ## Run it locally
 

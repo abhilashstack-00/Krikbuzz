@@ -1,9 +1,10 @@
-// Logging in, signing up and logging out. It's the browser's own dialog, so the focus stays inside
-// it, Escape closes it, and the page behind it can't be clicked.
+// Logging in, signing up and logging out, and the restart button for admins. It's the browser's own
+// dialog, so the focus stays inside it, Escape closes it, and the page behind it can't be clicked.
 
 import { useEffect, useRef, useState } from 'react';
+import { RestartMatch } from './RestartMatch.jsx';
 
-export function AccountDialog({ account, onClose }) {
+export function AccountDialog({ account, matchId, onClose }) {
   const dialog = useRef(null);
   const [isNew, setIsNew] = useState(false); // making an account instead of logging in
   const [busy, setBusy] = useState(false);
@@ -37,6 +38,7 @@ export function AccountDialog({ account, onClose }) {
           <h2 id="account-title">{account.user.name}</h2>
           <p>Logged in as {account.user.email}</p>
           <button type="button" className="main-action" onClick={logOut}>Log out</button>
+          {account.user.role === 'admin' && matchId && <RestartMatch matchId={matchId} account={account} />}
         </>
       ) : (
         <form onSubmit={submit}>

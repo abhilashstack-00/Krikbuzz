@@ -444,6 +444,10 @@ button { cursor: pointer; }
 }
 .main-action:disabled { opacity: 0.6; cursor: default; }
 .dialog p + .main-action { margin-top: 1rem; }
+.restart { margin-top: 1.25rem; border-top: 1px solid var(--line); }
+.restart summary { padding: 0.75rem 0; cursor: pointer; }
+.restart .problem { margin-top: 0.5rem; }
+.restart .main-action { background: var(--wicket); }
 .close {
   position: absolute;
   top: 0.25rem;
