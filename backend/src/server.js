@@ -11,6 +11,7 @@ const pool = require('./db/pool');
 const { loadContext } = require('./seed');
 const { createDecisions } = require('./ai/decisions');
 const { createGemini } = require('./ai/gemini');
+const { createAnswerer } = require('./ask/answerer');
 const { startCommentator } = require('./commentary/commentator');
 const { createAiCheck } = require('./moderation/aiCheck');
 const { createModerator } = require('./moderation/moderator');
@@ -25,17 +26,22 @@ const runner = new MatchRunner({ pool, ctx: loadContext() });
 const chat = new EventEmitter();
 const commentary = new EventEmitter();
 
-// Without a key there's no AI, and only the word filter checks the chat.
+// Without a key there's no AI: only the word filter checks the chat, and nobody can ask the match.
 const aiKey = process.env.GEMINI_API_KEY;
 if (!aiKey) console.log('[ai] GEMINI_API_KEY is not set, so the site runs without its AI features');
 const decide = createDecisions({ apiKey: aiKey });
 const isAbusive = aiKey ? createModerator({ askAI: createAiCheck({ decide }) }) : hasAbuse;
+// Someone is waiting for these answers, so this one is less patient than the commentary's, and a model
+// that failed is soon asked again.
+const write = createGemini({ apiKey: aiKey, timeoutMs: 5000, hurryMs: 1500, restMs: 10_000 });
+const answerQuestion = aiKey ? createAnswerer({ pool, decide, write }) : null;
 
 const app = createApp({
   pool,
   runner,
   chat,
   isAbusive,
+  answerQuestion,
   jwtSecret: process.env.JWT_SECRET,
   trustProxy: process.env.TRUST_PROXY === '1',
   siteDir: path.join(__dirname, '../../frontend/dist'), // made by npm run build

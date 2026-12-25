@@ -12,7 +12,7 @@ const REQUEST = { instructions: 'Be brief.', input: 'Rao to Iyer, FOUR', schema:
 
 let google;
 let received; // every request, in order
-let replies; // what each model says: { status, body }, or nothing at all for a model that hangs
+let replies; // what each model says: { status, body, afterMs }, or nothing at all for a model that hangs
 
 const answer = (value) => ({
   status: 200,
@@ -33,6 +33,7 @@ before(async () => {
     const body = JSON.parse(Buffer.concat(await req.toArray()));
     received.push({ method: req.method, key: req.headers['x-goog-api-key'], body });
     const reply = replies[body.model];
+    if (reply?.afterMs) await sleep(reply.afterMs);
     if (reply) res.writeHead(reply.status).end(reply.body);
   }).listen(0, '127.0.0.1');
   await once(google, 'listening');
@@ -70,6 +71,23 @@ test('when a model has no answer the next one is asked, and the first gets a res
   await sleep(200);
   replies.first = answer('from the first');
   assert.equal(await ask(REQUEST), 'from the first');
+});
+
+test('when someone is waiting, a slow model gets company, and the first answer counts', async () => {
+  const ask = gemini({ hurryMs: 50 });
+  replies = { first: { ...answer('from the first'), afterMs: 300 }, second: answer('from the second') };
+  assert.equal(await ask(REQUEST), 'from the second');
+  assert.deepEqual(askedModels(), ['first', 'second']);
+
+  // The first model was only slow, so it's still the first to be asked. Here the second one hangs.
+  replies = { first: { ...answer('from the first'), afterMs: 300 } };
+  assert.equal(await ask(REQUEST), 'from the first');
+  assert.deepEqual(askedModels(), ['first', 'second', 'first', 'second']);
+
+  // Nobody else is asked when it's quick.
+  replies = { first: answer('from the first') };
+  assert.equal(await ask(REQUEST), 'from the first');
+  assert.equal(received.length, 5);
 });
 
 for (const [problem, reply] of [

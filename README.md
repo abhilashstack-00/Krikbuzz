@@ -32,6 +32,7 @@ Other commands:
 npm test                               # all the tests
 npm run load-test -w backend           # 50 people watch for a minute: how late is each ball, and does anyone miss one?
 npm run try-ai -w backend              # does the real AI refuse the right chat messages? (needs a GEMINI_API_KEY)
+npm run try-ask -w backend             # does the real AI understand questions about the match? (needs one too)
 npm run sim -w backend                 # only the live match, without the API or the site
 npm run sim:dry -w backend             # one match in memory, with the scorecard
 npm run sim:dry -w backend -- --stats  # 500 matches: averages, and how often each prediction bucket comes up
@@ -39,7 +40,7 @@ npm run sim:dry -w backend -- --stats  # 500 matches: averages, and how often ea
 
 The load test watches your own server. Add an address to test another one: `npm run load-test -w backend -- https://krikbuzz-production-cad50ff7.up.railway.app`.
 
-The API, prediction, chat and live feed tests use a second, throwaway database so they never touch your match data. Without one they're skipped. Create it once with `docker exec krikbuzz-pg createdb -U krikbuzz krikbuzz_test`, then uncomment `TEST_DATABASE_URL` in `backend/.env`.
+The API, prediction, chat, ask and live feed tests use a second, throwaway database so they never touch your match data. Without one they're skipped. Create it once with `docker exec krikbuzz-pg createdb -U krikbuzz krikbuzz_test`, then uncomment `TEST_DATABASE_URL` in `backend/.env`.
 
 ## API
 
@@ -52,6 +53,7 @@ Everything is JSON under `/api`. To call a route that needs a login, send the to
 | `GET /api/matches/:id/scorecard` | anyone | The current loop's full scorecard, with player names |
 | `GET /api/matches/:id/chat` | anyone | The last 50 chat messages, oldest first |
 | `POST /api/matches/:id/chat` | logged in | Takes `{ text }` with 1 to 500 characters, sends it to everyone watching and returns the saved `{ message }` |
+| `POST /api/matches/:id/ask` | anyone | Takes `{ question }` with 1 to 200 characters and returns `{ answer, basedOn }` (see [Ask the match](#ask-the-match)) |
 | `POST /api/auth/register` | anyone | Takes `{ email, password, name }`, makes a fan account and returns `{ token, user }` |
 | `POST /api/auth/login` | anyone | Takes `{ email, password }` and returns `{ token, user }` |
 | `GET /api/auth/me` | logged in | The logged-in user |
@@ -60,7 +62,7 @@ Everything is JSON under `/api`. To call a route that needs a login, send the to
 | `GET /api/leaderboard` | anyone | `{ top, me }`: the 20 fans with the most points, and your own rank if you send a token |
 | `POST /api/admin/matches/:id/restart` | admins | Abandons the current loop. A new one starts on the next tick. |
 
-Errors come back as `{ "error": "..." }` with a status code: 400 for bad input, 401 when you're not logged in or the password is wrong, 403 when you're not an admin, 404 when there's no such thing, 409 when the email already has an account or the over you're predicting is locked or already predicted, 422 when a chat message or a new fan's name looks abusive, and 429 when it's too much: 10 wrong passwords in 15 minutes or 10 sign-ups in an hour from one IP address, or 5 chat messages in 10 seconds from one fan. Logging in correctly never counts, and neither does a sign-up form with a mistake in it.
+Errors come back as `{ "error": "..." }` with a status code: 400 for bad input, 401 when you're not logged in or the password is wrong, 403 when you're not an admin, 404 when there's no such thing, 409 when the email already has an account or the over you're predicting is locked or already predicted, 422 when a chat message or a new fan's name looks abusive, 503 when there's no AI to read a question, and 429 when it's too much: 10 wrong passwords in 15 minutes, 10 sign-ups in an hour or 10 questions in a minute from one IP address, or 5 chat messages in 10 seconds from one fan. Logging in correctly never counts, and neither does a sign-up form with a mistake in it.
 
 A token only holds the user id. The server looks up the role in the database on every request, so a change of role takes effect at once.
 
@@ -90,6 +92,20 @@ The commentary on a ball comes in two halves. First there's a plain line that sa
 The score never waits for any of this. When the AI is slow, busy or over its limit, the plain lines are there anyway. `backend/src/ai/gemini.js` asks a second model if the first has no answer, and leaves a model that failed alone for a minute.
 
 The AI only writes while someone is looking. The page sends `hidden` when its tab goes to the background and `visible` when it's back, so a forgotten tab doesn't use up the requests. The two models have 1,000 a day, enough for about five hours of watching. Someone who arrives after a quiet spell gets the last over written up at the next ball.
+
+## Ask the match
+
+Anyone can ask about the match, such as "Who's the top scorer?" or "Lama ne kitne run banaye?" An AI that answers by itself makes up numbers now and then. Here it never gets to choose one. The code in `backend/src/ask/` answers in three steps:
+
+1. `questionReader.js` asks an AI what the question is about: which of our 12 topics, which player and which over. This AI can't write. It only says how likely each option on our lists is, so whatever a question tells it to do, all that comes back is something from a list. A question about anything else, such as the weather, is refused here.
+2. `facts.js` looks the topic up and writes down what the database says, in plain sentences: "Most runs in the match: Tenzin Lama with 65 runs off 35 balls." The numbers come from the saved balls, through the same code as the scorecard on the page, so an answer can't disagree with the score above it. Something that hasn't happened yet is a fact too: "No wicket has fallen yet."
+3. `answerer.js` gives the question and the facts to a second AI, which answers in a sentence or two, in the language of the question. If the facts don't have the answer, it says so, and the fan is told that the scorecard doesn't say.
+
+Before an answer goes out, the server checks that every number, player and team in it is in the facts as well. If something isn't, or if the second AI is slow or over its limit, the fan gets the facts themselves. The check can't notice when the AI mixes up two numbers that are both in the facts, so each fact says one thing and says it in full.
+
+Most answers take a second or two. If an AI is slow, a second request starts after 1.5 seconds, and whichever is answered first counts (`backend/src/ai/firstAnswer.js`).
+
+The first AI has 10,000 free requests a day, which it shares with the chat, and the second has 1,000, which it shares with the commentary. Only the question goes to Google, without the fan's name. Nothing is saved, and only the fan who asked sees the answer.
 
 ## Chat
 

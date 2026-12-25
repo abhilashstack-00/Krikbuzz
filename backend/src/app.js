@@ -8,6 +8,7 @@ const express = require('express');
 const { createAuth } = require('./http/auth');
 const { HttpError } = require('./http/errors');
 const { hasAbuse } = require('./moderation/wordFilter');
+const { askRoutes } = require('./routes/ask');
 const { authRoutes } = require('./routes/auth');
 const { chatRoutes } = require('./routes/chat');
 const { matchRoutes } = require('./routes/matches');
@@ -16,8 +17,10 @@ const { leaderboardRoutes } = require('./routes/leaderboard');
 const { adminRoutes } = require('./routes/admin');
 
 // `chat` announces each new chat message, and isAbusive(text) decides which ones are refused.
+// answerQuestion comes from ask/answerer.js, and is null on a server without an AI.
 function createApp({
-  pool, runner = null, chat = new EventEmitter(), isAbusive = hasAbuse, jwtSecret, trustProxy = false, rateLimits = {}, siteDir = null,
+  pool, runner = null, chat = new EventEmitter(), isAbusive = hasAbuse, answerQuestion = null, jwtSecret, trustProxy = false,
+  rateLimits = {}, siteDir = null,
 }) {
   const auth = createAuth({ pool, jwtSecret });
   const app = express();
@@ -52,6 +55,7 @@ function createApp({
   app.use('/api/auth', authRoutes({ pool, auth, rateLimits }));
   app.use('/api/matches', matchRoutes({ pool }));
   app.use('/api/matches/:id/chat', chatRoutes({ pool, auth, chat, isAbusive, rateLimits }));
+  app.use('/api/matches/:id/ask', askRoutes({ answerQuestion, rateLimits }));
   app.use('/api/predictions', predictionRoutes({ pool, auth }));
   app.use('/api/leaderboard', leaderboardRoutes({ pool, auth }));
   app.use('/api/admin', adminRoutes({ runner, auth }));

@@ -5,12 +5,16 @@
 // So there's a list, and the first model that answers does the job. One that fails isn't asked
 // again for a minute, or every request would have to wait for it first.
 
+const { firstAnswer } = require('./firstAnswer');
+
 const GEMINI = 'https://generativelanguage.googleapis.com/v1beta/interactions';
 
 // Each of these allows 500 free requests a day.
 const MODELS = ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite'];
 
-function createGemini({ apiKey, url = GEMINI, models = MODELS, timeoutMs = 10_000, restMs = 60_000 }) {
+// A model gets timeoutMs to answer. With a shorter hurryMs, the next model is asked as well after that
+// time, and whichever answers first does the job.
+function createGemini({ apiKey, url = GEMINI, models = MODELS, timeoutMs = 10_000, hurryMs = timeoutMs, restMs = 60_000 }) {
   const restUntil = new Map();
 
   async function askModel(model, { instructions, input, schema }) {
@@ -33,18 +37,20 @@ function createGemini({ apiKey, url = GEMINI, models = MODELS, timeoutMs = 10_00
     return JSON.parse(content.map((part) => part.text).join(''));
   }
 
+  async function tryModel(model, request) {
+    try {
+      return await askModel(model, request);
+    } catch (err) {
+      restUntil.set(model, Date.now() + restMs);
+      console.error(`[ai] ${model} gave no answer:`, err.message);
+      throw err;
+    }
+  }
+
   // The parsed answer, or null when no model has one right now.
   return async function ask(request) {
-    for (const model of models) {
-      if (Date.now() < (restUntil.get(model) ?? 0)) continue;
-      try {
-        return await askModel(model, request);
-      } catch (err) {
-        restUntil.set(model, Date.now() + restMs);
-        console.error(`[ai] ${model} gave no answer:`, err.message);
-      }
-    }
-    return null;
+    const awake = models.filter((model) => Date.now() >= (restUntil.get(model) ?? 0));
+    return firstAnswer(awake.map((model) => () => tryModel(model, request)), hurryMs).catch(() => null);
   };
 }
 
