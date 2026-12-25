@@ -1,5 +1,5 @@
-// Watches the live match the way a crowd would, and measures how long each ball takes from being
-// bowled to reaching each person.
+// Watches the live match the way a crowd would. It measures how long each person waits for the match
+// after connecting, and how long each ball takes from being bowled to reaching them.
 //
 //   npm run load-test                              50 people on http://localhost:4000 for a minute
 //   npm run load-test -- https://the-live-site     the same on the live site
@@ -36,15 +36,18 @@ async function compareClocks() {
 
 async function main() {
   const clock = await compareClocks();
-  const delays = [];
+  const waits = []; // from connecting to having the match, in ms
+  const delays = []; // from bowling a ball to having it
   const fans = Array.from({ length: people }, () => ({ seqs: [], replayed: 0, snapshots: 0, socket: null }));
 
   function join(fan) {
     const last = fan.seqs.at(-1);
+    const joinedAt = Date.now();
     fan.socket = new WebSocket(last ? `${feed}?lastSeq=${last}` : feed);
     fan.socket.on('error', (err) => { fan.error = err.message; });
     fan.socket.on('message', (data) => {
       const message = JSON.parse(data);
+      if (message.type === 'snapshot' || message.type === 'replay') waits.push(Date.now() - joinedAt);
       if (message.type === 'ball') {
         fan.seqs.push(message.seq);
         delays.push(Date.now() + clock.ahead - message.bowledAt);
@@ -79,12 +82,13 @@ async function main() {
     if (fan.error) problems.push(`person ${i + 1} had an error: ${fan.error}`);
   });
 
-  delays.sort((a, b) => a - b);
-  const at = (share) => `${Math.round(delays[Math.min(delays.length - 1, Math.floor(delays.length * share))])} ms`;
+  for (const times of [waits, delays]) times.sort((a, b) => a - b);
+  const at = (times, share) => `${Math.round(times[Math.min(times.length - 1, Math.floor(times.length * share))])} ms`;
+  if (waits.length > 0) console.log(`Wait for the match after connecting: half within ${at(waits, 0.5)}, slowest ${at(waits, 1)}`);
   if (delays.length === 0) problems.push('no balls arrived (was the match between two loops?)');
   else {
     console.log(`Balls delivered live: ${delays.length}`);
-    console.log(`Delay: half within ${at(0.5)}, 95% within ${at(0.95)}, slowest ${at(1)}`);
+    console.log(`Delay: half within ${at(delays, 0.5)}, 95% within ${at(delays, 0.95)}, slowest ${at(delays, 1)}`);
     console.log(`(the clocks were compared to within ${Math.ceil(clock.roundTrip / 2)} ms)`);
     if (delays.at(-1) >= 1000) problems.push(`${delays.filter((d) => d >= 1000).length} balls took a second or more`);
   }
