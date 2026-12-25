@@ -52,12 +52,14 @@ function createQuestionReader({ decide, timeoutMs = 5000, hurryMs = 1500 }) {
     const answers = await firstAnswer([ask, ask], hurryMs); // it mostly takes half a second
     if (!answers || answers.topic.choice === 'other') return null;
 
-    const topics = likely(answers.topic).filter((topic) => topic !== 'other');
+    const topics = new Set(likely(answers.topic).filter((topic) => topic !== 'other'));
     const players = likely(answers.player).filter((name) => name in ids).map((name) => ids[name]);
-    // "How many sixes has Lama hit?" is about sixes, but the answer is in what we know about Lama.
-    if (players.length > 0 && !topics.includes('player')) topics.push('player');
     const over = answers.over.choice;
-    return { topics, players, over: over === 'none' ? 'last' : over };
+    // "How many sixes has Lama hit?" is about sixes, and "Who bowled over 10?" is about bowlers. But the
+    // answers are in what we know about Lama, and about over 10.
+    if (players.length > 0) topics.add('player');
+    if (Number(over)) topics.add('over'); // and not for "this", "last" or "none"
+    return { topics: [...topics], players, over: over === 'none' ? 'last' : over };
   };
 }
 

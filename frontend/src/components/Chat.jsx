@@ -64,7 +64,7 @@ export function Chat({ match, account, onMessage, onLogIn }) {
   const isMine = (message) => message.userId === account.user?.id;
 
   return (
-    <section className="chat" aria-label="Chat">
+    <section className="talk" aria-label="Chat">
       <MessageBox matchId={match.id} account={account} onMessage={onMessage} onLogIn={onLogIn} />
       {match.chat.length === 0 && <p>Nobody has said anything yet. Who do you think will win?</p>}
       <div role="log" aria-label="Messages">

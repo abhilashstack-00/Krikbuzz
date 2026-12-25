@@ -44,11 +44,12 @@ function isBackedUp(answer, facts, { players, teams }) {
 function createAnswerer({ pool, decide, write }) {
   const readQuestion = createQuestionReader({ decide });
 
-  // Resolves to { answer, basedOn }. basedOn has the facts that the AI put into words. It's empty when
-  // the answer is a refusal, or the facts themselves.
+  // Resolves to { answer, basedOn, score }. basedOn has the facts that the AI put into words. It's empty
+  // when the answer is a refusal, or the facts themselves. score is what the score was at that moment.
   return async function answerQuestion(matchId, question) {
     const match = await readMatch(pool, matchId);
     if (!match) throw new HttpError(404, 'No match with that id');
+    const reply = (answer, basedOn = []) => ({ answer, basedOn, score: match.score });
 
     let asked;
     try {
@@ -57,15 +58,15 @@ function createAnswerer({ pool, decide, write }) {
       console.error('[ask] the AI could not read a question:', err.message);
       throw new HttpError(503, "The AI can't take questions right now. Try again in a minute.");
     }
-    if (!asked) return { answer: REFUSAL, basedOn: [] };
+    if (!asked) return reply(REFUSAL);
 
     const facts = factsFor(match, asked);
     const written = await write({ instructions: INSTRUCTIONS, input: `Question: ${question}\n\nFacts:\n${facts.join('\n')}`, schema: SCHEMA });
-    if (written && !written.inFacts) return { answer: REFUSAL, basedOn: [] };
+    if (written && !written.inFacts) return reply(REFUSAL);
     const answer = written?.answer.trim();
-    if (answer && isBackedUp(answer, facts, match)) return { answer, basedOn: facts };
+    if (answer && isBackedUp(answer, facts, match)) return reply(answer, facts);
     if (answer) console.error('[ask] left out an answer with something in it that is not in the facts:', answer);
-    return { answer: facts.join('\n'), basedOn: [] };
+    return reply(facts.join('\n'));
   };
 }
 

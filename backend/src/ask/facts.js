@@ -35,6 +35,9 @@ async function readMatch(pool, id) {
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const sum = (list, value) => list.reduce((total, item) => total + value(item), 0);
 const runsOff = (balls) => sum(balls, (b) => b.batRuns + b.extras);
+const wicketsIn = (balls) => balls.filter((b) => b.dismissed).length;
+// The balls in groups, one for each over that has begun.
+const oversOf = (balls) => Object.values(Object.groupBy(balls, (b) => `${b.innings}.${b.over}`));
 const perOver = (runs, balls) => (balls ? `${((runs / balls) * 6).toFixed(2)} an over` : 'no rate yet');
 
 // Everyone who shares first place, or nobody when the best is 0.
@@ -51,13 +54,23 @@ const bowling = ({ players }, card) => (
 const HOW_OUT = { caught: 'caught off', bowled: 'bowled by', lbw: 'lbw to', stumped: 'stumped off' };
 const howOut = ({ players }, { kind, bowler }) => (kind === 'runout' ? 'run out' : `${HOW_OUT[kind]} ${players[bowler].name}`);
 
-function aboutScore({ innings, score, teams, oversPerInnings, result }) {
+// Commentators mention this a lot, so fans ask for it.
+function lastFiveOvers({ balls, teams, score }) {
+  const full = oversOf(balls.filter((b) => b.innings === score.innings)).filter((over) => endsOver(over.at(-1)));
+  if (full.length < 5) return [];
+  const five = full.slice(-5).flat();
+  return [`In the last 5 full overs, which are overs ${full.length - 4} to ${full.length}, ${teams[score.battingTeam].name} made ${count(runsOff(five), 'run')} and lost ${count(wicketsIn(five), 'wicket')}.`];
+}
+
+function aboutScore(match) {
+  const { innings, score, teams, oversPerInnings, result } = match;
   if (!score) return []; // a new database, before the first toss
   const totals = innings.map((inn) => {
     const isOver = result || inn.innings < score.innings;
     const total = `${inn.runs} for ${inn.wickets} ${isOver ? 'in' : 'after'} ${inn.overs} overs`;
     return `${teams[inn.battingTeam].name} ${isOver ? 'made' : 'are'} ${total}, a run rate of ${perOver(inn.runs, inn.legalBalls)}.`;
   });
+  totals.push(...lastFiveOvers(match));
   const { name } = teams[score.battingTeam];
   const bowled = innings.find((inn) => inn.innings === score.innings)?.legalBalls ?? 0; // no innings before its first ball
   const ballsLeft = oversPerInnings * 6 - bowled;
@@ -160,11 +173,13 @@ function aboutExtras({ innings, players, teams }) {
   ];
 }
 
-// The balls in groups, one for each over that has begun.
-const oversOf = (balls) => Object.values(Object.groupBy(balls, (b) => `${b.innings}.${b.over}`));
+const overName = ({ players, teams }, [ball]) => {
+  const { name, team } = players[ball.bowler];
+  return `over ${ball.over + 1}, bowled by ${name} of ${teams[team].name}`;
+};
 
 function aboutOvers(match, { over: asked }) {
-  const { balls, players, teams, innings, score, result } = match;
+  const { balls, teams, innings, score, result } = match;
   const overs = oversOf(balls);
   const isOn = (over) => over === overs.at(-1) && !endsOver(over.at(-1)) && !result && over[0].innings === score.innings;
   const wanted = {
@@ -172,22 +187,30 @@ function aboutOvers(match, { over: asked }) {
     last: () => overs.filter((over) => !isOn(over)).slice(-1),
   }[asked] ?? (() => overs.filter(([ball]) => ball.over + 1 === Number(asked)));
 
+  // The fan's own words are in the fact too. Otherwise the AI can take "the last over" for the last
+  // one of the first innings.
+  const calledIt = { this: 'this over, ', last: 'the last over, ' }[asked] ?? '';
   const facts = wanted().map((over) => {
-    const { innings: number, over: index, battingTeam, bowler } = over[0];
+    const { innings: number, over: index, battingTeam } = over[0];
     const [after] = buildScorecard(balls.filter((b) => b.innings === number && b.over <= index));
-    const wickets = over.filter((b) => b.dismissed).length;
     const fours = over.filter((b) => b.batRuns === 4).length;
     const sixes = over.filter((b) => b.batRuns === 6).length;
-    return `Over ${index + 1} of the innings of ${teams[battingTeam].name}, bowled by ${players[bowler].name}${isOn(over) ? ' and still going on' : ''}: ${count(runsOff(over), 'run')} and ${count(wickets, 'wicket')}, with ${count(fours, 'four')} and ${count(sixes, 'six', 'sixes')}. That made it ${after.runs} for ${after.wickets}. Ball by ball: ${over.map((b) => describeBall(match, b)).join('; ')}.`;
+    return [
+      `${isOn(over) ? 'So far in' : 'In'} ${calledIt}${overName(match, over)},`,
+      `${teams[battingTeam].name} made ${count(runsOff(over), 'run')} and lost ${count(wicketsIn(over), 'wicket')},`,
+      `with ${count(fours, 'four')} and ${count(sixes, 'six', 'sixes')}.`,
+      `That took them to ${after.runs} for ${after.wickets}.`,
+      `Ball by ball: ${over.map((b) => describeBall(match, b)).join('; ')}.`,
+    ].join(' ');
   });
   if (facts.length > 0 || innings.length === 0) return facts;
   return [asked === 'last' ? 'The first over is still going on.' : `Over ${asked} hasn't been bowled yet.`];
 }
 
-function aboutBigOvers({ balls, players, teams }) {
-  const overs = oversOf(balls).map((over) => ({ over, runs: runsOff(over) })).sort((a, b) => b.runs - a.runs);
-  return overs.slice(0, 3).map(({ over: [ball], runs }, i) => (
-    `${['Most', 'Second most', 'Third most'][i]} runs in an over: ${runs}, in over ${ball.over + 1} of the innings of ${teams[ball.battingTeam].name}, bowled by ${players[ball.bowler].name}.`
+function aboutBigOvers(match) {
+  const biggestFirst = oversOf(match.balls).toSorted((a, b) => runsOff(b) - runsOff(a));
+  return biggestFirst.slice(0, 3).map((over, i) => (
+    `${['Most', 'Second most', 'Third most'][i]} runs in an over: ${runsOff(over)}, made by ${match.teams[over[0].battingTeam].name} in ${overName(match, over)}.`
   ));
 }
 
@@ -256,8 +279,8 @@ const TOPICS = {
 
 // asked: { topics, players, over } from questionReader.js.
 function factsFor(match, asked) {
-  const facts = asked.topics.flatMap((topic) => TOPICS[topic].facts(match, asked));
-  return facts.length > 0 ? facts : ["This match hasn't had a ball yet."];
+  const facts = new Set(asked.topics.flatMap((topic) => TOPICS[topic].facts(match, asked))); // two topics can share one
+  return facts.size > 0 ? [...facts] : ["This match hasn't had a ball yet."];
 }
 
 module.exports = { TOPICS, readMatch, factsFor };

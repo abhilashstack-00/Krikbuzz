@@ -1,7 +1,7 @@
-// POST /api/matches/:id/ask   { question }  -> { answer, basedOn }
+// POST /api/matches/:id/ask   { question }  -> { answer, basedOn, score }
 //
 // Anyone can ask. Nothing is saved, and only the fan who asked sees the answer. basedOn has the facts
-// behind the AI's sentence (see src/ask/answerer.js).
+// behind the AI's sentence, and score what the score was at that moment (see src/ask/answerer.js).
 
 const express = require('express');
 const { HttpError } = require('../http/errors');

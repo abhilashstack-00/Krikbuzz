@@ -1,5 +1,6 @@
 import { Activity, useState } from 'react';
 import { AccountDialog } from './components/AccountDialog.jsx';
+import { Ask } from './components/Ask.jsx';
 import { Board } from './components/Board.jsx';
 import { Chat } from './components/Chat.jsx';
 import { Feed } from './components/Feed.jsx';
@@ -34,9 +35,13 @@ export function App() {
           {tab === 'leaderboard' && (
             <Leaderboard match={match} view={view} user={account.user} picks={game.picks} standing={game.standing} />
           )}
-          {/* Only hidden, not removed, so a look at another tab doesn't lose a half-written message. */}
+          {/* These two are only hidden, not removed, so a look at another tab doesn't lose a half-written
+              message or the answers. */}
           <Activity mode={tab === 'chat' ? 'visible' : 'hidden'}>
             <Chat match={match} account={account} onMessage={onMessage} onLogIn={openAccount} />
+          </Activity>
+          <Activity mode={tab === 'ask' ? 'visible' : 'hidden'}>
+            <Ask match={match} />
           </Activity>
         </div>
       )}

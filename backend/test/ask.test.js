@@ -96,8 +96,8 @@ test('the facts after eight balls', () => {
     'Most wides: Vishnu Raghavan (1).',
   ]);
   assert.deepEqual(facts(FIRST_INNINGS, 'big_overs'), [
-    'Most runs in an over: 13, in over 1 of the innings of Highland Hawks, bowled by Vishnu Raghavan.',
-    'Second most runs in an over: 2, in over 2 of the innings of Highland Hawks, bowled by Imran Sheikh.',
+    'Most runs in an over: 13, made by Highland Hawks in over 1, bowled by Vishnu Raghavan of Coastal Cyclones.',
+    'Second most runs in an over: 2, made by Highland Hawks in over 2, bowled by Imran Sheikh of Coastal Cyclones.',
   ]);
   assert.deepEqual(facts(FIRST_INNINGS, 'wickets'), [
     'The last wicket to fall was wicket 1 of Highland Hawks: Rohan Bhattarai, caught off Vishnu Raghavan, out for 6 off 2 balls. It fell in over 1 (ball 0.4), with the score on 12.',
@@ -138,6 +138,21 @@ test('the best economy and strike rate are for those who have bowled or faced en
   );
 });
 
+test('the last 5 overs', () => {
+  // Over 1 has 1 run, over 2 has 2, and so on. The first ball of over 6 gets someone out.
+  const overs = (n) => Array.from({ length: n * 6 }, (_, i) => {
+    const over = Math.floor(i / 6);
+    const what = i % 6 === 1 ? { batRuns: over + 1 } : i === 30 ? { wicketKind: 'bowled', dismissed: 'hhk-01' } : {};
+    return ball(1, `${over}.${(i % 6) + 1}`, i <= 30 ? 'hhk-01' : 'hhk-03', 'hhk-02', 'ccy-08', what);
+  });
+  assert.equal(facts(overs(4), 'score').length, 3, 'nothing about it yet');
+  const said = 'In the last 5 full overs, which are overs 2 to 6, Highland Hawks made 20 runs and lost 1 wicket.';
+  assert.equal(facts(overs(6), 'score')[1], said);
+  assert.equal(facts([...overs(6), ball(1, '6.1', 'hhk-03', 'hhk-02', 'ccy-09', { batRuns: 6 })], 'score')[1], said);
+  // The chase needs 5 overs of its own first.
+  assert.doesNotMatch(facts([...overs(6), ball(2, '0.1', 'ccy-01', 'ccy-02', 'hhk-08')], 'score').join(' '), /last 5/);
+});
+
 test('before the toss and between the innings', () => {
   assert.deepEqual(facts([], 'score', { battingFirst: null }), ["This match hasn't had a ball yet."]);
   assert.equal(facts([], 'match', { battingFirst: null })[1], "The toss hasn't happened yet.");
@@ -155,18 +170,24 @@ test('before the toss and between the innings', () => {
   assert.match(facts(allOut, 'wickets')[0], /^The last wicket to fall was wicket 10 of Highland Hawks: Lalremruata Hmar/);
 });
 
+test('a fact that two topics share is only there once', () => {
+  const result = 'Highland Hawks won by 9 runs';
+  const said = factsFor(matchWith(FIRST_INNINGS, { result }), { topics: ['score', 'match'] });
+  assert.equal(said.filter((fact) => fact === `${result}.`).length, 1);
+});
+
 test('which over a question means', () => {
-  const first = 'Over 1 of the innings of Highland Hawks, bowled by Vishnu Raghavan: 13 runs and 1 wicket, with 1 four and 1 six. That made it 13 for 1. Ball by ball: '
+  const first = 'over 1, bowled by Vishnu Raghavan of Coastal Cyclones, Highland Hawks made 13 runs and lost 1 wicket, with 1 four and 1 six. That took them to 13 for 1. Ball by ball: '
     + 'Raghavan to Lama, FOUR; Raghavan to Lama, 1 run; Raghavan to Bhattarai, wide; Raghavan to Bhattarai, SIX; Raghavan to Bhattarai, OUT! Rohan Bhattarai caught; '
     + 'Raghavan to Marak, no run; Raghavan to Marak, 1 run.';
-  const second = 'Over 2 of the innings of Highland Hawks, bowled by Imran Sheikh and still going on: 2 runs and 0 wickets, with 0 fours and 0 sixes. That made it 15 for 1. Ball by ball: Sheikh to Marak, 2 runs.';
-  assert.deepEqual(facts(FIRST_INNINGS, 'over', { over: 'last' }), [first]);
-  assert.deepEqual(facts(FIRST_INNINGS, 'over', { over: '1' }), [first]);
+  const second = 'So far in this over, over 2, bowled by Imran Sheikh of Coastal Cyclones, Highland Hawks made 2 runs and lost 0 wickets, with 0 fours and 0 sixes. That took them to 15 for 1. Ball by ball: Sheikh to Marak, 2 runs.';
+  assert.deepEqual(facts(FIRST_INNINGS, 'over', { over: 'last' }), [`In the last over, ${first}`]);
+  assert.deepEqual(facts(FIRST_INNINGS, 'over', { over: '1' }), [`In ${first}`]);
   assert.deepEqual(facts(FIRST_INNINGS, 'over', { over: 'this' }), [second]);
   assert.deepEqual(facts(FIRST_INNINGS, 'over', { over: '3' }), ["Over 3 hasn't been bowled yet."]);
   assert.deepEqual(facts(FIRST_INNINGS.slice(0, 4), 'over', { over: 'last' }), ['The first over is still going on.']);
   // The one that has just ended is the last over, until the next one begins.
-  assert.deepEqual(facts(FIRST_INNINGS.slice(0, 7), 'over', { over: 'last' }), [first]);
+  assert.deepEqual(facts(FIRST_INNINGS.slice(0, 7), 'over', { over: 'last' }), [`In the last over, ${first}`]);
   // Both innings have an over 1.
   const chase = [...FIRST_INNINGS, ball(2, '0.1', 'ccy-01', 'ccy-02', 'hhk-08')];
   assert.equal(facts(chase, 'over', { over: '1' }).length, 2);
@@ -249,10 +270,11 @@ test('reading a question', async () => {
   assert.deepEqual((await read(reading({ topic: { score: 0.4, now: 0.35, other: 0.25 } }))).topics, ['score', 'now']);
   const two = await read(reading({ topic: { player: 0.6, batters: 0.3 }, player: { 'Tenzin Lama': 0.5, 'Aarav Menon': 0.45 } }));
   assert.deepEqual([two.topics, two.players], [['player', 'batters'], ['hhk-01', 'ccy-01']]);
-  // A named player always brings their own numbers.
+  // A named player always brings their own numbers, and so does a numbered over.
   assert.deepEqual((await read(reading({ topic: { boundaries: 0.9 }, player: { 'Tenzin Lama': 1 } }))).topics, ['boundaries', 'player']);
   assert.deepEqual((await read(reading({ topic: { player: 1 }, player: { 'someone else': 1 } }))).players, []);
-  assert.equal((await read(reading({ topic: { over: 1 }, over: '7' }))).over, '7');
+  assert.deepEqual(await read(reading({ topic: { bowlers: 1 }, over: '7' })), { topics: ['bowlers', 'over'], players: [], over: '7' });
+  assert.deepEqual(await read(reading({ topic: { now: 1 }, over: 'this' })), { topics: ['now'], players: [], over: 'this' });
   // Nothing we know, or stopped by Google's own filter
   assert.equal(await read(reading({ topic: { other: 0.6, score: 0.3 } })), null);
   assert.equal(await read(null), null);
@@ -301,14 +323,17 @@ describe('Asking over the API', { skip: !process.env.TEST_DATABASE_URL && 'TEST_
     await pool?.end();
   });
 
-  // Asks with stand-ins that see `topic` in the question and give `answer`.
+  // Asks with stand-ins that see `topic` in the question and give `answer`. Every reply also has the
+  // score, which is checked here so the tests can leave it out.
   async function answerTo(topic, answer) {
     decide = async () => reading({ topic: { [topic]: 1 } });
     write = async () => (typeof answer === 'string' ? { inFacts: true, answer } : answer);
     written = [];
     const { status, json } = await ask("Who's the top scorer?");
     assert.equal(status, 200);
-    return json;
+    const { score, ...reply } = json;
+    assert.deepEqual(score, (await api.call('GET', '/api/matches')).json.matches[0].score);
+    return reply;
   }
 
   // The same numbers, counted by the database itself.

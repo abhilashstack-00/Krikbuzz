@@ -4,7 +4,7 @@ A mobile-first live cricket match centre: a simulated match bowls one ball every
 
 Live link: https://krikbuzz-production-cad50ff7.up.railway.app
 
-Work in progress. Done so far: the ball simulator, the live score screen, catching up after a lost connection, logins, over predictions, the leaderboard, the chat and the AI commentary. Asking an AI about the match comes next.
+Work in progress. Done so far: the ball simulator, the live score screen, catching up after a lost connection, logins, over predictions, the leaderboard, the chat, the AI commentary and asking an AI about the match.
 
 ## Run it locally
 
@@ -53,7 +53,7 @@ Everything is JSON under `/api`. To call a route that needs a login, send the to
 | `GET /api/matches/:id/scorecard` | anyone | The current loop's full scorecard, with player names |
 | `GET /api/matches/:id/chat` | anyone | The last 50 chat messages, oldest first |
 | `POST /api/matches/:id/chat` | logged in | Takes `{ text }` with 1 to 500 characters, sends it to everyone watching and returns the saved `{ message }` |
-| `POST /api/matches/:id/ask` | anyone | Takes `{ question }` with 1 to 200 characters and returns `{ answer, basedOn }` (see [Ask the match](#ask-the-match)) |
+| `POST /api/matches/:id/ask` | anyone | Takes `{ question }` with 1 to 200 characters and returns `{ answer, basedOn, score }` (see [Ask the match](#ask-the-match)) |
 | `POST /api/auth/register` | anyone | Takes `{ email, password, name }`, makes a fan account and returns `{ token, user }` |
 | `POST /api/auth/login` | anyone | Takes `{ email, password }` and returns `{ token, user }` |
 | `GET /api/auth/me` | logged in | The logged-in user |
@@ -95,13 +95,15 @@ The AI only writes while someone is looking. The page sends `hidden` when its ta
 
 ## Ask the match
 
-Anyone can ask about the match, such as "Who's the top scorer?" or "Lama ne kitne run banaye?" An AI that answers by itself makes up numbers now and then. Here it never gets to choose one. The code in `backend/src/ask/` answers in three steps:
+Anyone can ask about the match, such as "Who's the top scorer?" or "Lama ne kitne run banaye?" An AI that answers by itself makes up numbers now and then. So here the numbers come from the database, and the AI only reads the question and words the answer. The code is in `backend/src/ask/`:
 
 1. `questionReader.js` asks an AI what the question is about: which of our 12 topics, which player and which over. This AI can't write. It only says how likely each option on our lists is, so whatever a question tells it to do, all that comes back is something from a list. A question about anything else, such as the weather, is refused here.
 2. `facts.js` looks the topic up and writes down what the database says, in plain sentences: "Most runs in the match: Tenzin Lama with 65 runs off 35 balls." The numbers come from the saved balls, through the same code as the scorecard on the page, so an answer can't disagree with the score above it. Something that hasn't happened yet is a fact too: "No wicket has fallen yet."
 3. `answerer.js` gives the question and the facts to a second AI, which answers in a sentence or two, in the language of the question. If the facts don't have the answer, it says so, and the fan is told that the scorecard doesn't say.
 
-Before an answer goes out, the server checks that every number, player and team in it is in the facts as well. If something isn't, or if the second AI is slow or over its limit, the fan gets the facts themselves. The check can't notice when the AI mixes up two numbers that are both in the facts, so each fact says one thing and says it in full.
+Before an answer goes out, the server checks that every number, player and team in it is in the facts as well. If something isn't, or if the second AI is slow or over its limit, the fan gets the facts themselves. The check can't notice when the AI mixes up two things that are both in the facts, so the facts leave little room for that. They say "bowled by Vishnu Raghavan of Coastal Cyclones", for example, because with only the name the AI once got the team wrong.
+
+On the page (`frontend/src/components/Ask.jsx`), each answer has the score it goes with next to it, because the match moves on every 3 seconds. The facts that the AI had are below it, under "From the scorecard".
 
 Most answers take a second or two. If an AI is slow, a second request starts after 1.5 seconds, and whichever is answered first counts (`backend/src/ai/firstAnswer.js`).
 
