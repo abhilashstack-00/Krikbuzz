@@ -280,7 +280,10 @@ button { cursor: pointer; }
 .picked .plate-right { background-color: var(--marigold); }
 .board .problem { color: var(--marigold); }
 
-/* The part beside the board, or below it on a phone */
+/* The part beside the board, or below it on a phone. It's never shorter than the screen, so the tabs
+   can stay at the top even when there's little to show. */
+
+.side { min-height: 100dvh; }
 
 .tabs {
   position: sticky;

@@ -15,9 +15,16 @@ export function useTab() {
   return tab in TABS ? tab : 'ball-by-ball';
 }
 
+// The tabs stay on screen while you scroll. Without this, a new tab would start as far down as the
+// one before it was scrolled.
+function showTop({ currentTarget }) {
+  const side = currentTarget.parentElement;
+  if (side.getBoundingClientRect().top < 0) side.scrollIntoView();
+}
+
 export function Tabs({ current }) {
   return (
-    <nav className="tabs">
+    <nav className="tabs" onClick={showTop}>
       {Object.entries(TABS).map(([tab, name]) => (
         <a key={tab} href={`#${tab}`} aria-current={tab === current ? 'page' : undefined}>{name}</a>
       ))}
