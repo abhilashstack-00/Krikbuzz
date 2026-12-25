@@ -6,6 +6,7 @@ import { Chat } from './components/Chat.jsx';
 import { Feed } from './components/Feed.jsx';
 import { Leaderboard } from './components/Leaderboard.jsx';
 import { Predict } from './components/Predict.jsx';
+import { Scorecard } from './components/Scorecard.jsx';
 import { Tabs, useTab } from './components/Tabs.jsx';
 import { useAccount } from './fan/useAccount.js';
 import { usePredictions } from './fan/usePredictions.js';
@@ -32,6 +33,7 @@ export function App() {
         <div className="side">
           <Tabs current={tab} />
           {tab === 'ball-by-ball' && <Feed match={match} view={view} />}
+          {tab === 'scorecard' && <Scorecard match={match} view={view} />}
           {tab === 'leaderboard' && (
             <Leaderboard match={match} view={view} user={account.user} picks={game.picks} standing={game.standing} />
           )}

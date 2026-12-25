@@ -40,6 +40,7 @@ function lastSeqFrom(url) {
 function createLiveFeed({ server, pool, runner, chat, commentary, heartbeatMs = 10000 }) {
   const { matchId, ctx } = runner;
   const names = Object.fromEntries(Object.values(ctx.players).map((p) => [p.id, p.name]));
+  const battingOrders = Object.fromEntries(Object.values(ctx.teams).map((t) => [t.id, t.order.map((p) => p.id)]));
   // held: the messages held back during steps 1 and 2, or null once the client is live
   const clients = new Set(); // { socket, held, lastSeq, heardAt, hidden }
 
@@ -76,7 +77,7 @@ function createLiveFeed({ server, pool, runner, chat, commentary, heartbeatMs = 
     client.socket.send(JSON.stringify({
       type: missed ? 'replay' : 'snapshot',
       seq: latestSeq,
-      match: { ...matchFacts(match), players: names },
+      match: { ...matchFacts(match), players: names, battingOrders },
       balls: (missed ?? match.balls).map((b) => ({ ...b, commentary: describeBall(ctx, b) })),
       leaderboard,
       chat: messages,

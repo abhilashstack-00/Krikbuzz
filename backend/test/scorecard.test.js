@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { buildScorecard, oversText } = require('../src/cricket/scorecard.mjs');
+const { buildScorecard, howOut, oversText } = require('../src/cricket/scorecard.mjs');
+const { wicketKinds } = require('../seed/match.json');
 
 // A hand-written over, so each rule is checked against a known answer.
 const base = { loop: 1, innings: 1, over: 0, battingTeam: 'ccy', striker: 'A', nonStriker: 'B', bowler: 'X', batRuns: 0, extras: 0, extraType: null, isLegal: true, wicketKind: null, dismissed: null };
@@ -56,4 +57,10 @@ test('overs are written as overs.balls', () => {
   assert.equal(oversText(6), '1.0');
   assert.equal(oversText(119), '19.5');
   assert.equal(oversText(120), '20.0');
+});
+
+test('there are words for every way the simulator gets someone out', () => {
+  assert.deepEqual(Object.keys(wicketKinds).map((kind) => howOut(kind, 'Raghavan')), [
+    'caught off Raghavan', 'bowled by Raghavan', 'lbw to Raghavan', 'run out', 'stumped off Raghavan',
+  ]);
 });

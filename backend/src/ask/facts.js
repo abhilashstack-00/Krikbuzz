@@ -6,7 +6,7 @@
 
 const { describeBall } = require('../cricket/format');
 const { endsOver, onStrike } = require('../cricket/live.mjs');
-const { buildScorecard, oversText } = require('../cricket/scorecard.mjs');
+const { buildScorecard, howOut, oversText } = require('../cricket/scorecard.mjs');
 const { loadMatch, loadPlayers, summary } = require('../db/matches');
 
 // Everything the facts are made from, or null if there's no such match.
@@ -50,9 +50,6 @@ const batting = ({ players }, card) => `${players[card.id].name} with ${count(ca
 const bowling = ({ players }, card) => (
   `${players[card.id].name} with ${count(card.wickets, 'wicket')} for ${count(card.runs, 'run')} in ${card.overs} overs`
 );
-
-const HOW_OUT = { caught: 'caught off', bowled: 'bowled by', lbw: 'lbw to', stumped: 'stumped off' };
-const howOut = ({ players }, { kind, bowler }) => (kind === 'runout' ? 'run out' : `${HOW_OUT[kind]} ${players[bowler].name}`);
 
 // Commentators mention this a lot, so fans ask for it.
 function lastFiveOvers({ balls, teams, score }) {
@@ -133,7 +130,7 @@ function aboutPlayers(match, { players: asked }) {
     return [
       `${name} plays for ${teams[team].name}.`,
       bat
-        ? `${name} has scored ${count(bat.runs, 'run')} off ${count(bat.balls, 'ball')}, with ${count(bat.fours, 'four')} and ${count(bat.sixes, 'six', 'sixes')}, a strike rate of ${bat.strikeRate}, and is ${bat.out ? `out, ${howOut(match, bat.out)}` : 'not out'}.`
+        ? `${name} has scored ${count(bat.runs, 'run')} off ${count(bat.balls, 'ball')}, with ${count(bat.fours, 'four')} and ${count(bat.sixes, 'six', 'sixes')}, a strike rate of ${bat.strikeRate}, and is ${bat.out ? `out, ${howOut(bat.out.kind, players[bat.out.bowler].name)}` : 'not out'}.`
         : `${name} hasn't batted in this match.`,
       bowl
         ? `${name} has bowled ${bowl.overs} overs and taken ${count(bowl.wickets, 'wicket')} for ${count(bowl.runs, 'run')}, ${perOver(bowl.runs, bowl.legalBalls)}, with ${count(bowl.dots, 'dot ball')}, ${count(bowl.wides, 'wide')} and ${count(bowl.noballs, 'no-ball')}.`
@@ -220,7 +217,7 @@ function aboutWickets(match) {
   const newestFirst = innings.toReversed().flatMap((inn) => inn.fallOfWickets.toReversed().map((fall) => ({ ...fall, inn })));
   return newestFirst.map(({ wicket, runs, over, player, inn }, i) => {
     const card = inn.batters.find((b) => b.id === player);
-    return `${i === 0 ? 'The last wicket to fall was' : 'Before that came'} wicket ${wicket} of ${teams[inn.battingTeam].name}: ${players[player].name}, ${howOut(match, card.out)}, out for ${card.runs} off ${count(card.balls, 'ball')}. It fell in over ${parseInt(over, 10) + 1} (ball ${over}), with the score on ${runs}.`;
+    return `${i === 0 ? 'The last wicket to fall was' : 'Before that came'} wicket ${wicket} of ${teams[inn.battingTeam].name}: ${players[player].name}, ${howOut(card.out.kind, players[card.out.bowler].name)}, out for ${card.runs} off ${count(card.balls, 'ball')}. It fell in over ${parseInt(over, 10) + 1} (ball ${over}), with the score on ${runs}.`;
   });
 }
 

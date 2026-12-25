@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import engine from '../../backend/src/cricket/engine.js';
 import rng from '../../backend/src/cricket/rng.js';
 import seed from '../../backend/src/seed.js';
-import { ballMark, feedEntries, matchView } from '../src/live/matchView.js';
+import { ballMark, feedEntries, inningsCards, matchView } from '../src/live/matchView.js';
 
 const ctx = seed.loadContext();
 
@@ -16,6 +16,7 @@ function play(seedNumber, onBall) {
   let match = {
     home: { id: ctx.home, name: 'Home' }, away: { id: ctx.away, name: 'Away' },
     oversPerInnings: ctx.oversPerInnings, battingFirst: state.battingFirst, balls: [],
+    battingOrders: Object.fromEntries(Object.values(ctx.teams).map((t) => [t.id, t.order.map((p) => p.id)])),
   };
   while (!state.finished) {
     const bowled = engine.bowl(ctx, state, random);
@@ -57,6 +58,21 @@ test('the board shows what the simulator has, after every ball', () => {
       if (!ball.dismissed && !state.finished) {
         assert.equal(view.onStrike, ctx.teams[state.batting].order[state.striker].id, `${at}: who is on strike`);
       }
+    });
+  }
+});
+
+test('the scorecard starts with the innings that is on, and knows who is still to bat', () => {
+  for (let n = 1; n <= 20; n += 1) {
+    play(n, (match, state, { ball }) => {
+      const at = `match ${n}, ball ${match.balls.length}`;
+      const cards = inningsCards(match, matchView(match));
+      const [card] = cards;
+      assert.deepEqual(cards.map((c) => [c.innings, c.team.id === state.battingFirst]), ball.innings === 1 ? [[1, true]] : [[2, false], [1, true]], at);
+      assert.deepEqual(cards.map((c) => c.isOn), [!state.finished && state.innings === ball.innings, false].slice(0, cards.length), at);
+      // Two openers, and one more for every wicket. After a wicket the next batter isn't on the card yet.
+      const cameIn = 2 + card.wickets - (ball.dismissed ? 1 : 0);
+      assert.deepEqual(card.toBat, ctx.teams[ball.battingTeam].order.slice(cameIn).map((p) => p.id), at);
     });
   }
 });

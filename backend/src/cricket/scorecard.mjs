@@ -12,6 +12,10 @@ export const MAX_WICKETS = 10;
 
 export const oversText = (legalBalls) => `${Math.floor(legalBalls / 6)}.${legalBalls % 6}`;
 
+// The simulator doesn't say who took a catch, so this only names the bowler.
+const HOW_OUT = { caught: 'caught off', bowled: 'bowled by', lbw: 'lbw to', stumped: 'stumped off' };
+export const howOut = (kind, bowlerName) => (kind === 'runout' ? 'run out' : `${HOW_OUT[kind]} ${bowlerName}`);
+
 function newInnings(number, battingTeam) {
   return {
     innings: number,

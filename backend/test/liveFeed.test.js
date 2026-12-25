@@ -103,7 +103,9 @@ describe('Live feed', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () =>
     assert.equal(snapshot.seq, last);
     assert.deepEqual(seqs([snapshot]), range(last - 14, last));
     assert.equal(snapshot.match.loop, runner.snapshot().loop);
-    assert.equal(snapshot.match.players[snapshot.balls[0].striker], runner.ctx.players[snapshot.balls[0].striker].name);
+    const [{ battingTeam, striker, nonStriker }] = snapshot.balls;
+    assert.equal(snapshot.match.players[striker], runner.ctx.players[striker].name);
+    assert.deepEqual(snapshot.match.battingOrders[battingTeam].slice(0, 2), [striker, nonStriker], 'the openers bat first');
     assert.ok(snapshot.balls.every((b) => b.commentary), 'balls from the database come with their commentary');
 
     assert.deepEqual([ball.type, ball.seq, ball.commentary], ['ball', last + 1, undefined]);

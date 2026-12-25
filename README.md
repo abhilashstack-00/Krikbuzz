@@ -8,7 +8,7 @@ Live link: https://krikbuzz-production-cad50ff7.up.railway.app
 
 It's still being built. So far it:
 
-- shows the live score, ball by ball. A phone that loses its signal catches up on the balls it missed.
+- shows the live score, ball by ball, and the full scorecard. A phone that loses its signal catches up on the balls it missed.
 - lets fans predict the next over for points, with a leaderboard.
 - has a chat, where a word filter and an AI keep abuse out.
 - adds commentary: a plain line for every ball, and after the over a sentence from an AI on how it happened.

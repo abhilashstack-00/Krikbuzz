@@ -30,6 +30,7 @@ export function matchView(match) {
     ...score,
     batting: teams[score.battingTeam],
     bowling: teams[score.battingTeam === match.home.id ? match.away.id : match.home.id],
+    scorecard: innings, // see inningsCards()
     legalBalls,
     runRate: perOver(score.runs, legalBalls),
     chase: score.target && {
@@ -46,6 +47,17 @@ export function matchView(match) {
     // ball from now, and 4 means three more in this over and then that one.
     open: open && { ...open, locksIn: last && !endsOver(last) ? 7 - thisOver.filter((b) => b.isLegal).length : 1 },
   };
+}
+
+// The scorecard's innings, latest first, with the team, the run rate and who hasn't batted yet.
+export function inningsCards(match, view) {
+  return view.scorecard.map((card) => ({
+    ...card,
+    team: card.battingTeam === view.batting.id ? view.batting : view.bowling,
+    isOn: card.innings === view.innings && !match.result, // still going on
+    runRate: perOver(card.runs, card.legalBalls),
+    toBat: match.battingOrders[card.battingTeam].filter((id) => !card.batters.some((b) => b.id === id)),
+  })).reverse();
 }
 
 // The feed, newest first: every ball, with a summary after each full over and each innings.
