@@ -62,7 +62,7 @@ sequenceDiagram
 1. [engine.js](backend/src/cricket/engine.js) decides what happens on the ball. It never touches the database, a timer or `Math.random`, so the same seed always plays the same match. That's how the tests can check hundreds of matches.
 2. [runner.js](backend/src/sim/runner.js) saves the ball in one transaction. If the ball ends an over, the fans' points are in the same transaction, and if it ends the match, so is the result.
 3. Only then does the runner announce the ball, so a crash can never take back something that fans have already seen.
-4. [liveFeed.js](backend/src/realtime/liveFeed.js) turns the ball into JSON once and sends it to everyone.
+4. [liveFeed.js](backend/src/realtime/liveFeed.js) turns the ball into JSON once and sends it to everyone. The commentary follows in a message of its own, so it can never hold up the score.
 5. The page adds the ball to the ones it has and works out the score.
 
 The scorecard isn't saved anywhere. [scorecard.mjs](backend/src/cricket/scorecard.mjs) works it out from the balls every time, and the page uses the same file as the server. So the page, the API and the answers in the Ask tab always agree.
