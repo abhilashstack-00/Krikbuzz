@@ -7,7 +7,7 @@
 // Simplifications, also listed in README.md: there are no byes or leg-byes, a run-out always
 // dismisses the striker, the new batter always takes strike, and a tie has no super over.
 
-const { pickWeighted } = require('./rng');
+const { pick, pickWeighted } = require('./rng');
 const { MAX_WICKETS } = require('./scorecard.mjs');
 
 // How the odds shift in each part of an innings.
@@ -23,8 +23,9 @@ function phaseOf(over, oversPerInnings) {
   return 'middle';
 }
 
-// Builds the lookup tables the engine needs from the seed files (seed/teams.json, seed/match.json).
-function buildContext(teamsSeed, matchSeed) {
+// Builds the lookup tables the engine needs from the seed files (seed/teams.json, seed/match.json
+// and seed/deliveries.json).
+function buildContext(teamsSeed, matchSeed, deliveries) {
   const m = matchSeed.match;
   const teams = {};
   const players = {};
@@ -52,6 +53,7 @@ function buildContext(teamsSeed, matchSeed) {
     maxOversPerBowler: m.maxOversPerBowler,
     weights: matchSeed.outcomeWeights,
     wicketKinds: matchSeed.wicketKinds,
+    deliveries,
     teams,
     players,
   };
@@ -167,6 +169,11 @@ function bowl(ctx, state, rng) {
   } else {
     ball.batRuns = outcome === 'dot' ? 0 : Number(outcome);
   }
+
+  // How it happened: a line from seed/deliveries.json that fits the result.
+  const kind = bowler.bowl.type.endsWith('spin') ? 'spin' : 'pace';
+  const result = ball.extraType === 'wide' ? 'wide' : ball.wicketKind ?? (ball.batRuns || 'dot');
+  ball.how = pick(ctx.deliveries[kind][result], rng);
 
   // Apply the ball to the state.
   const runs = ball.batRuns + ball.extras;

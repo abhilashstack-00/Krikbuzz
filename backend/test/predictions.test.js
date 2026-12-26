@@ -165,6 +165,8 @@ describe('Predictions', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () 
   });
 
   test('over a whole match, each full over scores and the ones cut short do not count', async () => {
+    runner.rng = mulberry32(16); // a short match, in which both innings end in the middle of an over
+    await runner.restartFromDatabase('Abandoned: test run');
     const fan = await newFan();
     const scored = new Map(); // every full over, and what '6-10' earns for it
     const onOver = (e) => { if (e.complete) scored.set(`${e.innings}/${e.over}`, pointsFor('6-10', e.runs)); };
@@ -188,7 +190,7 @@ describe('Predictions', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () 
       picks.map((p) => `${p.innings}/${p.over}`).map((key) => (scored.has(key) ? [key, scored.get(key), 'scored'] : [key, null, 'void']))
     );
     assert.equal(picks.filter((p) => p.status === 'scored').length, scored.size, 'no full over was missed');
-    assert.ok(picks.some((p) => p.status === 'void'), 'this match has an over that was cut short');
+    assert.equal(picks.filter((p) => p.status === 'void').length, 4, 'each innings has an over that was cut short, and one after it that never began');
     assert.equal((await leaderboard(fan)).me.points, [...scored.values()].reduce((sum, p) => sum + p, 0));
   });
 

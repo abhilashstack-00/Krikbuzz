@@ -84,6 +84,17 @@ test('cricket rules hold over 300 matches', () => {
   }
 });
 
+test('how a ball happened fits its result and its bowler', () => {
+  const deliveries = readSeed('deliveries.json');
+  for (let seed = 1; seed <= 50; seed++) {
+    for (const b of play(seed).balls) {
+      const kind = ['fast', 'medium'].includes(ctx.players[b.bowler].bowl.type) ? 'pace' : 'spin';
+      const result = b.wicketKind ?? (b.extraType === 'wide' ? 'wide' : b.batRuns || 'dot');
+      assert.ok(deliveries[kind][result].includes(b.how), `seed ${seed}: "${b.how}" for ${kind}, ${result}`);
+    }
+  }
+});
+
 test('wides and no-balls add a run, are not legal, and keep the ball number', () => {
   let checked = 0;
   for (let seed = 1; seed <= 50; seed++) {

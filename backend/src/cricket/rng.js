@@ -24,4 +24,7 @@ function pickWeighted(weights, rng) {
   return entries[entries.length - 1][0]; // only reached through floating-point rounding
 }
 
-module.exports = { mulberry32, pickWeighted };
+// Picks one from a list, all of them equally likely.
+const pick = (list, rng) => list[Math.floor(rng() * list.length)];
+
+module.exports = { mulberry32, pickWeighted, pick };

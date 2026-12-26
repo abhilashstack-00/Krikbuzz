@@ -101,7 +101,7 @@ describe('HTTP API', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () => 
     const balls = async (query) => (await call('GET', `/api/matches/demo/balls${query}`)).json.balls;
     const five = await balls(`?since=${lastSeq - 5}`);
     assert.deepEqual(five.map((b) => b.seq), [4, 3, 2, 1, 0].map((back) => lastSeq - back));
-    assert.ok(five.every((b) => b.commentary));
+    assert.ok(five.every((b) => b.commentary && b.how));
     assert.deepEqual(await balls(`?since=${lastSeq}`), []);
     assert.deepEqual((await balls('')).slice(-5), five, 'without a number, all the balls there are');
     for (const bad of ['abc', '-1', '1.5', '99999999999999999999']) {

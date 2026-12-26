@@ -59,7 +59,7 @@ sequenceDiagram
     Feed->>Phones: a sentence for each ball
 ```
 
-1. [engine.js](backend/src/cricket/engine.js) decides what happens on the ball. It never touches the database, a timer or `Math.random`, so the same seed always plays the same match. That's how the tests can check hundreds of matches.
+1. [engine.js](backend/src/cricket/engine.js) decides what happens on the ball, down to the shot and where it goes. It never touches the database, a timer or `Math.random`, so the same seed always plays the same match. That's how the tests can check hundreds of matches.
 2. [runner.js](backend/src/sim/runner.js) saves the ball in one transaction. If the ball ends an over, the fans' points are in the same transaction, and if it ends the match, so is the result. The runner has a database connection of its own for this, so a ball never waits behind a crowd of fans.
 3. Only then does the runner announce the ball, so a crash can never take back something that fans have already seen.
 4. [liveFeed.js](backend/src/realtime/liveFeed.js) turns the ball into JSON once and sends it to everyone. The commentary follows in a message of its own, so it can never hold up the score.
@@ -106,7 +106,7 @@ The balls they missed come one by one, but the page only shows them once the las
 | `teams`, `players` | one of the two made-up teams, or one of their 22 players |
 | `matches` | the demo match, with its current loop and its last `seq` |
 | `match_loops` | one run of the demo: its toss and its result |
-| `balls` | one ball, with its `seq` and who bowled it to whom |
+| `balls` | one ball, with its `seq`, who bowled it to whom, and how it happened |
 | `predictions` | one fan's guess for one over |
 | `chat_messages` | one message |
 
@@ -218,7 +218,7 @@ The tests in `backend/test/` use a real Postgres database, because that's where 
 
 ```
 backend/
-  seed/             the teams, the match settings, the simulator's odds and the demo logins
+  seed/             the teams, the match settings, the simulator's odds, how a ball can happen, and the demo logins
   src/server.js     starts everything, and stops it in the right order
   src/sim/          the match runner: bowls, saves and announces each ball
   src/cricket/      the rules of the match and of the predictions, without a database or a timer

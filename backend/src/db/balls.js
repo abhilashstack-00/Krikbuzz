@@ -2,12 +2,12 @@
 
 const INSERT_BALL = `
   INSERT INTO balls (match_id, seq, loop, innings, over_no, ball_no, batting_team, striker, non_striker,
-                     bowler, bat_runs, extras, extra_type, is_legal, wicket_kind, dismissed)
-  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`;
+                     bowler, bat_runs, extras, extra_type, is_legal, wicket_kind, dismissed, how)
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`;
 
 const insertParams = (matchId, seq, b) => [
   matchId, seq, b.loop, b.innings, b.over, b.ball, b.battingTeam, b.striker, b.nonStriker,
-  b.bowler, b.batRuns, b.extras, b.extraType, b.isLegal, b.wicketKind, b.dismissed,
+  b.bowler, b.batRuns, b.extras, b.extraType, b.isLegal, b.wicketKind, b.dismissed, b.how,
 ];
 
 const fromRow = (r) => ({
@@ -27,6 +27,7 @@ const fromRow = (r) => ({
   isLegal: r.is_legal,
   wicketKind: r.wicket_kind,
   dismissed: r.dismissed,
+  how: r.how,
   ai: r.commentary, // null until the AI has written about it
 });
 

@@ -1,0 +1,253 @@
+{
+  "_note": "How a ball can happen. The simulator decides the result first, and then picks one of the lines that fit that result and the kind of bowler: fast and medium are pace, the rest are spin. The line is saved with the ball, and the AI's commentary may only put it into words. A no-ball gets a line for what the batter did with it.",
+  "pace": {
+    "dot": [
+      "good length on off stump, defended back down the pitch",
+      "good length outside off, left alone",
+      "good length outside off, beats the outside edge",
+      "good length on middle stump, pushed to mid-on",
+      "good length on the pads, missed on the flick and it hits the pad going down leg",
+      "back of a length on middle stump, blocked off the back foot",
+      "back of a length outside off, steered to backward point",
+      "back of a length at the body, tucked to square leg",
+      "full on off stump, driven straight to mid-off",
+      "full outside off, driven hard and stopped at cover",
+      "full and straight, driven back to the bowler",
+      "full and wide, swung at and missed",
+      "full on the pads, clipped straight to midwicket",
+      "short and wide, cut straight to point",
+      "bouncer, and the batter ducks under it",
+      "short at the ribs, fended down at the batter's feet",
+      "yorker on middle stump, dug out back to the bowler",
+      "slower ball on middle stump, played too early and it rolls to mid-on"
+    ],
+    "1": [
+      "good length on off stump, dropped into the off side for a quick single",
+      "good length on middle stump, nudged to midwicket",
+      "good length on the pads, tucked away to fine leg",
+      "good length outside off, steered down to third",
+      "good length outside off, edged along the ground to third",
+      "back of a length on middle stump, worked to deep midwicket",
+      "back of a length outside off, punched to deep cover",
+      "full outside off, driven down to long-off",
+      "full outside off, pushed into the covers",
+      "full and straight, pushed down to long-on",
+      "full and straight, and an inside edge rolls to square leg",
+      "full on the pads, flicked to deep square leg",
+      "short and wide, cut down to deep point",
+      "short at the ribs, pulled along the ground to deep square leg",
+      "short at the ribs, pulled off the top edge, and it drops short of fine leg",
+      "yorker outside off, squeezed out to point",
+      "yorker on middle stump, dug out past the bowler",
+      "slower ball on off stump, pushed to long-off"
+    ],
+    "2": [
+      "good length outside off, steered wide of third",
+      "good length on the pads, glanced wide of fine leg",
+      "full outside off, driven into the gap at extra cover",
+      "full and straight, driven wide of long-on",
+      "full on the pads, flicked wide of deep square leg",
+      "low full toss, hit wide of long-off",
+      "short and wide, cut wide of deep point",
+      "short at the ribs, pulled into the gap at deep midwicket",
+      "slower ball on middle stump, chipped over midwicket"
+    ],
+    "3": [
+      "good length outside off, steered past backward point, and it slows down before the rope",
+      "full outside off, driven through extra cover, and hauled in just short of the rope",
+      "full on the pads, clipped past midwicket, and stopped just short of the rope",
+      "short and wide, cut past point, and pulled back just inside the rope"
+    ],
+    "4": [
+      "good length outside off, edged wide of slip",
+      "good length on the pads, glanced past fine leg",
+      "back of a length outside off, punched through the covers",
+      "full outside off, driven through the covers",
+      "full outside off, driven past mid-off",
+      "full and straight, driven back past the bowler",
+      "full on the pads, flicked through midwicket",
+      "full toss, hit past mid-on",
+      "short and wide, cut past point",
+      "short and wide, slashed over backward point",
+      "short at the ribs, pulled through midwicket",
+      "short at the ribs, hooked behind square leg",
+      "yorker on middle stump, squeezed off the inside edge past fine leg",
+      "slower ball on off stump, lofted over mid-off"
+    ],
+    "6": [
+      "good length on off stump, lifted over long-off",
+      "full and straight, hit back over the bowler's head",
+      "full outside off, lifted over extra cover",
+      "full on the pads, whipped over deep square leg",
+      "full toss, hit over deep midwicket",
+      "short and wide, slapped over deep point",
+      "short at the ribs, pulled over deep square leg",
+      "bouncer, hooked over fine leg",
+      "slower ball on middle stump, picked early and hit over long-on"
+    ],
+    "caught": [
+      "good length outside off, edged to the keeper",
+      "good length outside off, edged to slip",
+      "full outside off, driven in the air to cover",
+      "full and straight, hit high to long-on",
+      "full on the pads, flicked in the air to deep midwicket",
+      "full toss, mistimed to mid-on",
+      "short and wide, cut straight to backward point",
+      "short at the ribs, pulled to deep square leg",
+      "bouncer, hooked off the top edge to fine leg",
+      "slower ball on off stump, chipped to mid-off",
+      "slower ball outside off, hit high to long-off"
+    ],
+    "bowled": [
+      "good length on off stump, beats the bat and hits the top of off stump",
+      "good length outside off, and an inside edge goes onto the stumps",
+      "full and swinging in, goes between bat and pad",
+      "full and straight, missed across the line, and it hits middle stump",
+      "yorker on middle stump, goes under the bat",
+      "slower ball on leg stump, played too early and missed"
+    ],
+    "lbw": [
+      "good length on off stump, beats the inside edge and hits the front pad",
+      "full and straight, missed on the flick, and it hits the front pad",
+      "yorker on middle stump, hits the boot",
+      "slower ball on middle stump, missed on the swing, and it hits the front pad"
+    ],
+    "runout": [
+      "good length on off stump, dropped into the off side for a quick single, and the throw from cover hits the stumps",
+      "good length outside off, steered to backward point, the batter is sent back, and the throw beats the dive",
+      "full and straight, pushed to mid-on for a quick single, and the throw beats the batter",
+      "full on the pads, clipped to midwicket for a quick single, and a direct hit beats the dive"
+    ],
+    "stumped": [
+      "slower ball outside off, the batter comes down the pitch and misses, and the keeper takes off the bails",
+      "slower ball down leg, missed on the flick, the back foot slides out, and the keeper takes off the bails"
+    ],
+    "wide": [
+      "too far outside off",
+      "down the leg side",
+      "bouncer, too high over the batter's head",
+      "full, and well wide of off stump",
+      "slower ball, too far outside off"
+    ]
+  },
+  "spin": {
+    "dot": [
+      "good length on middle stump, pushed to mid-on",
+      "good length outside off, beats the outside edge",
+      "tossed up on off stump, defended on the front foot",
+      "tossed up on off stump, pushed to mid-off",
+      "tossed up on middle stump, driven back to the bowler",
+      "tossed up outside off, driven to extra cover",
+      "tossed up wide of off stump, left alone",
+      "flat on middle stump, blocked off the back foot",
+      "flat on leg stump, swept straight to short fine leg",
+      "flat on leg stump, missed on the sweep and it hits the pad outside the line",
+      "flat outside off, dabbed to backward point",
+      "full on the pads, clipped straight to midwicket",
+      "short on middle stump, pulled straight to midwicket",
+      "short and wide, cut straight to point",
+      "quicker ball on off stump, jabbed down just in time",
+      "quicker ball outside off, missed on the cut"
+    ],
+    "1": [
+      "good length on middle stump, nudged to square leg",
+      "good length on off stump, dropped into the off side for a quick single",
+      "tossed up on off stump, pushed down to long-off",
+      "tossed up on middle stump, driven to long-on",
+      "tossed up on middle stump, the batter comes down the pitch and pushes it to long-on",
+      "tossed up outside off, driven to deep cover",
+      "flat on middle stump, worked to deep midwicket",
+      "flat on leg stump, swept to deep square leg",
+      "flat on leg stump, turned to midwicket",
+      "flat outside off, pushed into the covers",
+      "flat outside off, dabbed down to third",
+      "full on the pads, flicked to deep square leg",
+      "short on middle stump, pulled along the ground to deep midwicket",
+      "short and wide, cut to deep point",
+      "quicker ball on middle stump, squeezed out to point",
+      "slow outside off, reverse-swept to deep point"
+    ],
+    "2": [
+      "tossed up outside off, driven wide of long-off",
+      "tossed up outside off, driven into the gap at extra cover",
+      "tossed up on middle stump, chipped over the bowler",
+      "flat on middle stump, worked into the gap at deep midwicket",
+      "flat on leg stump, swept wide of deep square leg",
+      "flat outside off, cut late and wide of third",
+      "short on middle stump, pulled wide of long-on",
+      "short and wide, cut wide of deep point"
+    ],
+    "3": [
+      "tossed up outside off, driven through extra cover, and hauled in just short of the rope",
+      "flat on leg stump, swept past square leg, and stopped just short of the rope",
+      "short and wide, cut past point, and pulled back just inside the rope"
+    ],
+    "4": [
+      "tossed up outside off, driven through the covers",
+      "tossed up outside off, lofted over extra cover",
+      "tossed up on middle stump, driven back past the bowler",
+      "tossed up on middle stump, the batter comes down the pitch and lifts it over mid-on",
+      "flat on leg stump, swept past square leg",
+      "flat on leg stump, swept past short fine leg",
+      "flat outside off, cut late past slip",
+      "slow outside off, reverse-swept past backward point",
+      "full on the pads, flicked through midwicket",
+      "full toss, hit through midwicket",
+      "short on middle stump, pulled through midwicket",
+      "short and wide, cut past point"
+    ],
+    "6": [
+      "tossed up on middle stump, hit back over the bowler's head",
+      "tossed up on middle stump, the batter comes down the pitch and hits it over long-on",
+      "tossed up outside off, lifted over long-off",
+      "tossed up outside off, driven inside out over deep cover",
+      "flat on middle stump, hit over long-on",
+      "flat on leg stump, slog-swept over deep midwicket",
+      "full on the pads, swept over deep square leg",
+      "full toss, hit over deep square leg",
+      "short on middle stump, pulled over deep midwicket"
+    ],
+    "caught": [
+      "good length outside off, edged to the keeper",
+      "good length outside off, edged to slip",
+      "tossed up on off stump, lofted to long-off",
+      "tossed up on middle stump, hit high to long-on",
+      "tossed up on middle stump, driven back in the air, and the bowler holds on",
+      "tossed up outside off, driven in the air to cover",
+      "flat on leg stump, swept in the air to deep square leg",
+      "flat on leg stump, swept off the top edge to short fine leg",
+      "slow on leg stump, slog-swept high to deep midwicket",
+      "short on middle stump, pulled to deep midwicket"
+    ],
+    "bowled": [
+      "tossed up outside off, goes between bat and pad",
+      "flat on leg stump, missed on the sweep, and it hits leg stump",
+      "flat on middle stump, missed on the slog",
+      "flat outside off, and an inside edge goes onto the stumps",
+      "quicker ball on off stump, goes under the bat"
+    ],
+    "lbw": [
+      "good length on middle stump, missed across the line, and it hits the front pad",
+      "tossed up on off stump, beats the inside edge and hits the front pad",
+      "flat on middle stump, missed on the sweep, and it hits the front pad",
+      "quicker ball on middle stump, hits the back pad"
+    ],
+    "runout": [
+      "good length on off stump, dropped into the off side for a quick single, and the bowler's throw hits the stumps",
+      "tossed up on middle stump, pushed to mid-on for a quick single, and the throw beats the batter",
+      "flat outside off, dabbed to backward point, the batter is sent back, and the throw beats the dive",
+      "full on the pads, clipped to midwicket for a quick single, and a direct hit beats the dive"
+    ],
+    "stumped": [
+      "tossed up outside off, the batter comes down the pitch and misses, and the keeper takes off the bails",
+      "flat on leg stump, missed on the flick, the back foot slides out, and the keeper takes off the bails",
+      "slow outside off, the batter reaches for it and misses, and the keeper takes off the bails"
+    ],
+    "wide": [
+      "too far outside off",
+      "down the leg side",
+      "turning too far down the leg side",
+      "tossed up, and too far outside off"
+    ]
+  }
+}

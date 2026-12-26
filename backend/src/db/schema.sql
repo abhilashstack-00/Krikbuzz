@@ -83,6 +83,7 @@ CREATE TABLE IF NOT EXISTS balls (
   is_legal     BOOLEAN NOT NULL,
   wicket_kind  TEXT CHECK (wicket_kind IN ('caught', 'bowled', 'lbw', 'runout', 'stumped')),
   dismissed    TEXT REFERENCES players(id),
+  how          TEXT, -- how it happened, such as 'short and wide, cut past point'
   commentary   TEXT, -- the sentence the AI adds after the over, or NULL if it didn't write one
   created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (match_id, seq),
@@ -90,6 +91,8 @@ CREATE TABLE IF NOT EXISTS balls (
   CHECK ((wicket_kind IS NULL) = (dismissed IS NULL))
 );
 CREATE INDEX IF NOT EXISTS balls_by_loop ON balls (match_id, loop, innings, over_no);
+-- For databases from before the simulator decided this.
+ALTER TABLE balls ADD COLUMN IF NOT EXISTS how TEXT;
 
 -- Over predictions. loop is added by the server, never sent by the client: without it,
 -- the second run of the demo would look like a duplicate of the first.
