@@ -198,7 +198,7 @@ The steps for coming back would stay the same. They only need the `seq` and the 
 
 ## How it's tested
 
-The tests in `backend/test/` use a real Postgres database, because that's where the hard cases are: two predictions at the same moment, an over whose last ball can't be saved, a ball that's bowled while a phone is still catching up. One of them runs the page's own code against the real live feed, cuts the connection again and again, and then checks that the page has every ball. The AI is replaced by a small stand-in, so the tests are quick and always give the same result. `npm run try-ai -w backend` and `npm run try-ask -w backend` ask the real one.
+The tests in `backend/test/` use a real Postgres database, because that's where the hard cases are: two predictions at the same moment, an over whose last ball can't be saved, a ball that's bowled while a phone is still catching up. One of them runs the page's own code against the real live feed, cuts the connection again and again, and then checks that the page has every ball. Another file, [contract.test.js](backend/test/contract.test.js), goes through the addresses and names that other programs rely on, one by one. The AI is replaced by a small stand-in, so the tests are quick and always give the same result. `npm run try-ai -w backend` and `npm run try-ask -w backend` ask the real one.
 
 ## Where things are
 
