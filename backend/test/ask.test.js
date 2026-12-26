@@ -435,6 +435,15 @@ describe('Asking over the API', { skip: !process.env.TEST_DATABASE_URL && 'TEST_
     assert.equal(written[0].input, `Question: Who's the top scorer?\n\nFacts:\n${basedOn.join('\n')}`);
   });
 
+  test('an answer can have the digits of its own language', async () => {
+    const { name, runs } = await topScorer();
+    for (const digits of ['০১২৩৪৫৬৭৮৯', '०१२३४५६७८९', '౦౧౨౩౪౫౬౭౮౯']) {
+      const inThose = (number) => String(number).replace(/\d/g, (digit) => digits[digit]);
+      assert.equal((await answerTo('batters', `${name}: ${inThose(runs)}`)).answer, `${name}: ${inThose(runs)}`);
+      assert.match((await answerTo('batters', `${name}: ${inThose(runs + 1000)}`)).answer, /^Most runs in the match/);
+    }
+  });
+
   test("an answer with something that isn't in the facts never gets out", async () => {
     const { name, runs } = await topScorer();
     const plain = (await answerTo('batters', null)).answer; // no AI had time, so these are the facts
