@@ -410,13 +410,13 @@ describe('Asking over the API', { skip: !process.env.TEST_DATABASE_URL && 'TEST_
     }
   });
 
-  test('ten questions a minute', async () => {
+  test('30 questions a minute', async () => {
     const limited = await start({ answerQuestion: async () => ({ answer: 'Yes.', basedOn: [] }) });
     try {
       const replies = [];
-      for (let i = 0; i < 11; i += 1) replies.push(await limited.call('POST', '/api/matches/demo/ask', { body: { question: 'Is it on?' } }));
-      assert.deepEqual(replies.map((r) => r.status), [...Array(10).fill(200), 429]);
-      assert.match(replies[10].json.error, /^You're asking too fast\. Try again in (\d+ s|1 min)\.$/);
+      for (let i = 0; i < 31; i += 1) replies.push(await limited.call('POST', '/api/matches/demo/ask', { body: { question: 'Is it on?' } }));
+      assert.deepEqual(replies.map((r) => r.status), [...Array(30).fill(200), 429]);
+      assert.match(replies[30].json.error, /^You're asking too fast\. Try again in (\d+ s|1 min)\.$/);
     } finally {
       limited.stop();
     }

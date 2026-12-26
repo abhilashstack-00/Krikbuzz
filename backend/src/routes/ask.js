@@ -13,7 +13,7 @@ const MAX_LENGTH = 200;
 function askRoutes({ answerQuestion, rateLimits }) {
   const router = express.Router({ mergeParams: true });
   // Every question takes one or two of the AI's free requests, and there are only so many a day.
-  const questionLimit = rateLimit({ windowMs: 60_000, max: 10, counts: [200, 503], problem: "You're asking too fast.", ...rateLimits.ask });
+  const questionLimit = rateLimit({ windowMs: 60_000, max: 30, counts: [200, 503], problem: "You're asking too fast.", ...rateLimits.ask });
 
   router.post('/', questionLimit, async (req, res) => {
     const question = readText(req.body?.question, 'question', MAX_LENGTH);

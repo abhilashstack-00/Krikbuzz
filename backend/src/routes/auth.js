@@ -20,9 +20,10 @@ const text = (v) => (typeof v === 'string' ? v.trim() : '');
 
 function authRoutes({ pool, auth, rateLimits }) {
   const router = express.Router();
-  // 10 wrong passwords per 15 minutes and 10 sign-ups per hour, per IP address.
+  // Per IP address: 10 wrong passwords in 15 minutes and 200 sign-ups in an hour. A mobile network
+  // puts many phones behind one address, so the second limit is only low enough to stop a script.
   const loginLimit = rateLimit({ windowMs: 15 * 60_000, max: 10, counts: [401], ...rateLimits.login });
-  const signupLimit = rateLimit({ windowMs: 60 * 60_000, max: 10, counts: [201, 409], ...rateLimits.signup });
+  const signupLimit = rateLimit({ windowMs: 60 * 60_000, max: 200, counts: [201, 409], ...rateLimits.signup });
 
   router.post('/signup', signupLimit, async (req, res) => {
     const email = text(req.body?.email).toLowerCase();
