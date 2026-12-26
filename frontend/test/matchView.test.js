@@ -2,10 +2,11 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+// First, because both use scorecard.mjs, and Node 22 stops when the simulator require()s it before it has run.
+import { ballMark, feedEntries, inningsCards, matchView } from '../src/live/matchView.js';
 import engine from '../../backend/src/cricket/engine.js';
 import rng from '../../backend/src/cricket/rng.js';
 import seed from '../../backend/src/seed.js';
-import { ballMark, feedEntries, inningsCards, matchView } from '../src/live/matchView.js';
 
 const ctx = seed.loadContext();
 

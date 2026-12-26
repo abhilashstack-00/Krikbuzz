@@ -12,6 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
+      fail-fast: false # when one version fails, it helps to know about the other
       matrix:
         node: ['22.13', '24']
     services:
