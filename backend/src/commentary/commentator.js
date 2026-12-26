@@ -1,29 +1,40 @@
 // The AI's half of the commentary. Every ball already has a plain line that says what happened,
-// "Bhutia to Menon, FOUR", and the AI adds a sentence on how it happened. The simulator only knows
-// the runs and the wickets, so the shot and the fielder are the AI's own idea.
+// "Bhutia to Menon, FOUR", and a line from the simulator on how it happened, "short and wide, cut past
+// point". The AI turns that second line into commentary. It isn't allowed to add anything to it.
 //
 // It writes about a whole over at once, right after the over's last ball. Asking after every ball
 // would take 28,800 requests a day, and the best models allow 500 for free. Overs that nobody is
 // watching are left out for the same reason.
 //
-// Nothing waits for the AI. The ball and its plain line are out long before, and when there's no
-// answer, the plain line is all there is.
+// Nothing waits for the AI. The ball and its own two lines are out long before, and when there's no
+// answer, those are what fans see.
 
 const { describeBall } = require('../cricket/format');
 const { saveCommentary } = require('../db/balls');
 
-const INSTRUCTIONS = `You add the colour to the live text commentary of a T20 cricket match. You get one over: who bowls it, and for each ball the fact that is already on the page. Write the sentence that follows each fact and says how it happened.
+const INSTRUCTIONS = `You write the live text commentary of a T20 cricket match. You get one over: who bowls it, and the match data on each ball, which is the result and then how it happened. Write one sentence for each ball that tells a fan how it happened.
 
-Make up the delivery, the shot and where the ball went, but all of it has to fit the facts. A spinner doesn't bowl bouncers, nobody runs when there is no run, and nobody is out unless the fact says so. Never repeat the fact itself. No names, no numbers, and say batter, never he, she or batsman.
+Say it in your own words and never copy the data, but don't add anything to it. Keep the place where the ball went. Never mention another place or shot, a fielder, a dropped catch, an appeal, the umpire or the crowd. Leave out the runs, because the fan has just seen them. No names, no numbers, and say batter, never he, she or batsman.
 
-Write like the ball-by-ball text on a cricket site: plain, quick and varied, 4 to 14 words, with no grand adjectives. Start every sentence of an over differently.
+Write like someone who types along with a live match: plain, quick and varied, 5 to 14 words, with no grand adjectives. Leave out "the delivery" and "the batter" where you can, never start with a word that ends in -ing, and start every sentence of an over differently.
 
 For example:
-After "Rao to Iyer, FOUR" you could write "Short and wide, cut away past point."
-After "Rao to Iyer, no run" you could write "Good length outside off, left alone."
-After "Rao to Iyer, 2 runs" you could write "Into the gap at midwicket, and they hurry back for the second."
-After "Rao to Iyer, wide" you could write "Too far down the leg side."
-After "Rao to Iyer, OUT! Dev Iyer caught" you could write "Slower ball, hit straight up, and mid-on settles under it."`;
+"Rao to Iyer, FOUR: short and wide, cut past point" could become "Too much width, and it's cut away past point."
+"Rao to Iyer, no run: good length outside off, left alone" could become "Nothing to play at outside off, so it's left alone."
+"Rao to Iyer, 1 run: full and straight, pushed down to long-on" could become "Right up to the bat, and eased down to long-on."
+"Rao to Iyer, 2 runs: short at the ribs, pulled into the gap at deep midwicket" could become "Dug in at the ribs, but the pull finds the gap at deep midwicket."
+"Rao to Iyer, wide: down the leg side" could become "Strays too far down leg."
+"Rao to Iyer, OUT! Dev Iyer caught: slower ball on off stump, chipped to mid-off" could become "The slower ball does the trick, chipped gently to mid-off."`;
+
+// The things an AI likes to add: places on the field, kinds of ball, and what goes on around them.
+const CLAIMS = new RegExp(`\\b(${[
+  'slip', 'gully', 'point', 'backward', 'cover', 'extra', 'mid[- ]?off', 'mid[- ]?on', 'mid[- ]?wicket',
+  'square', 'fine', 'third', 'long[- ]off', 'long[- ]on', 'long leg', 'deep', 'middle', 'keeper',
+  'bouncer', 'yorker', 'full toss', 'slower', 'quicker', 'swing', 'seam',
+  'drop', 'div', 'appeal', 'umpire', 'crowd',
+].join('|')})`, 'gi');
+// Mid off, mid-off and midoff are the same place.
+const claimsIn = (text) => (text.match(CLAIMS) ?? []).map((claim) => claim.toLowerCase().replace(/[- ]/g, ''));
 
 // One sentence for each ball.
 const schemaFor = (balls) => ({
@@ -38,21 +49,27 @@ function startCommentator({ pool, runner, commentary, ask, isWatched }) {
   let over = []; // the balls of the over that's being bowled
   let finished = null; // the over before it and the match right after it, until the AI has been asked
 
-  // What the AI gets to see: the plain lines, and what the last ball did to the match. Showing it
-  // its earlier sentences too, so that it wouldn't repeat itself, made it copy most of them.
+  // What the AI gets to see: both lines of each ball, and what the last ball did to the match. Showing
+  // it its earlier sentences too, so that it wouldn't repeat itself, made it copy most of them.
   function facts(balls, match) {
     const { over: number, innings, bowler } = balls[0];
     const { name, bowl } = ctx.players[bowler];
     return [
       `Over ${number + 1} of ${ctx.oversPerInnings}, bowled by ${name} (${bowl.type}).`,
-      ...balls.map((ball, i) => `${i + 1}. ${describeBall(ctx, ball)}`),
+      ...balls.map((ball, i) => `${i + 1}. ${describeBall(ctx, ball)}: ${ball.how}`),
       match.result && `The last ball ends the match: ${match.result.text}.`,
       match.innings > innings && 'The last ball ends the innings.',
     ].filter(Boolean).join('\n');
   }
 
-  // The AI doesn't always do as it's told. A name or a number that it made up could be wrong.
-  const isUsable = (sentence) => sentence.length > 0 && sentence.length <= 160 && !/\d/.test(sentence) && !names.test(sentence);
+  // The AI doesn't always do as it's told. A name or a number could be wrong, and a place or an event
+  // that isn't in the ball's own line is made up.
+  function isUsable(sentence, ball) {
+    if (sentence.length === 0 || sentence.length > 160) return false;
+    if (/\d/.test(sentence) || names.test(sentence)) return false;
+    const known = claimsIn(ball.how);
+    return claimsIn(sentence).every((claim) => known.includes(claim));
+  }
 
   async function writeAboutLastOver() {
     if (!finished || !isWatched()) return;
@@ -66,7 +83,7 @@ function startCommentator({ pool, runner, commentary, ask, isWatched }) {
       if (sentences.length !== balls.length) throw new Error(`${sentences.length} sentences for ${balls.length} balls`);
       const written = balls
         .map((ball, i) => ({ ...ball, ai: sentences[i].trim() }))
-        .filter((ball) => isUsable(ball.ai));
+        .filter((ball) => isUsable(ball.ai, ball));
       await saveCommentary(pool, matchId, written);
       for (const ball of written) commentary.emit('written', ball);
     } catch (err) {

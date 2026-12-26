@@ -101,20 +101,33 @@ describe('AI commentary', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, (
       balls.map((ball, i) => ({ type: 'commentary', matchId: 'demo', seq: ball.seq, text: plain[i], ai: sentenceFor(i) }))
     );
     assert.equal(asked.length, 1);
-    for (const line of plain) assert.ok(asked[0].input.includes(line));
+    balls.forEach((ball, i) => assert.ok(asked[0].input.includes(`${plain[i]}: ${ball.how}`)));
 
     const [snapshot] = await watch();
     assert.deepEqual(snapshot.balls.map((b) => [b.commentary, b.ai]), plain.map((line, i) => [line, sentenceFor(i)]));
   });
 
   test('a sentence with a name or a number in it is left out, and so is one that is empty or far too long', async () => {
-    const good = ' Pushed into the covers. ';
+    const good = ' Played with soft hands. ';
     const bad = ['Menon drives it away.', 'Up goes Joel, and out.', 'That is 4 more.', '  ', 'On and on. '.repeat(20)];
     answer = (request) => ({ sentences: goodAnswer(request).sentences.map((_, i) => bad[i] ?? good) });
     const messages = await watch();
     const balls = await bowlOver();
     await waitFor(() => written(messages).length > 0, 'the good sentences');
     assert.deepEqual(written(messages).map((m) => [m.seq, m.ai]), balls.slice(bad.length).map((b) => [b.seq, good.trim()]));
+  });
+
+  test('a sentence that adds a place or an event to what the ball says is left out', async () => {
+    // The third one uses the ball's own words, so there's nothing in it that the AI made up.
+    answer = ({ input }) => {
+      const how = input.split('\n').slice(1).map((line) => line.split(': ')[1]);
+      return { sentences: how.map((words, i) => ['Straight to gully.', 'The umpire has a think.', `Now it's ${words}!`][i] ?? 'Played with soft hands.') };
+    };
+    const messages = await watch();
+    const balls = await bowlOver();
+    await waitFor(() => written(messages).length > 0, 'the good sentences');
+    assert.deepEqual(written(messages).map((m) => m.seq), balls.slice(2).map((b) => b.seq));
+    assert.equal(written(messages)[0].ai, `Now it's ${balls[2].how}!`);
   });
 
   test('sentences are only used when there is one for every ball', async (t) => {

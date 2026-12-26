@@ -17,7 +17,7 @@ function Entry({ entry }) {
       <BallMark ball={ball} />
       <div>
         <p>{ball.commentary}</p>
-        {ball.ai && <p className="feed-ai">{ball.ai}</p>}
+        <p className="feed-how">{ball.ai ?? ball.how}</p>
       </div>
     </li>
   );
@@ -28,7 +28,7 @@ export function Feed({ match, view }) {
   return (
     <section className="feed" aria-label="Ball by ball">
       {entries.length === 0 && <p>The first ball is coming up.</p>}
-      {match.balls.some((b) => b.ai) && <p className="feed-note">An AI imagines the details after each over.</p>}
+      {match.balls.some((b) => b.ai) && <p className="feed-note">An AI retells the details after each over.</p>}
       <ol>{entries.map((entry) => <Entry key={entry.key} entry={entry} />)}</ol>
     </section>
   );

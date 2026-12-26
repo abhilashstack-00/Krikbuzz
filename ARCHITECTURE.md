@@ -130,7 +130,7 @@ On the page, a pick shows as soon as it's tapped. If the server refuses it, it d
 
 | Job | Model | When there's no answer |
 |---|---|---|
-| Commentary: say how each ball happened | Gemini 3.1 Flash-Lite, or 3.5 Flash-Lite if that one fails | The plain line is there anyway |
+| Commentary: put into words how each ball happened | Gemini 3.1 Flash-Lite, or 3.5 Flash-Lite if that one fails | Fans see the simulator's own line |
 | Chat: is this message abusive? | Gemini Decision 2 | The message goes through, because the word filter has already read it |
 | Ask: what is this question about? | Gemini Decision 2 | The fan is told to try again in a minute |
 | Ask: put the facts into words | The same two as the commentary | The fan gets the facts themselves |
@@ -141,11 +141,15 @@ Google gets the over, the message or the question, and never a fan's name. On th
 
 ### Commentary
 
-The plain line says what happened. The server makes it from the ball itself, so it's always right. After the over, the AI adds a sentence to each ball that says how it happened, such as "Short and wide, cut away past point." The simulator only decides the runs and the wickets, so the shot and the fielder are made up, and a note on the page says so.
+The simulator doesn't stop at the runs and the wickets. From [a list](backend/seed/deliveries.json) it also picks how the ball happened, for example "short and wide, cut past point" for a four, and that's saved with the ball. So each ball has two lines on the page the moment it's bowled: what happened, and how.
+
+After the over, the AI turns the second line into commentary: "Too much width, and it's cut away past point." It gets the data of those balls and nothing else, and it may not add anything to it.
 
 [commentator.js](backend/src/commentary/commentator.js) asks about a whole over in one request, because one for every ball would be up to 28,800 a day. It also stops when nobody is looking: the page tells the server when its tab goes to the background. That way the free requests last for about five hours of watching a day.
 
-The answer has to have one sentence for every ball. A sentence with a number or a player's name in it is left out, because the AI could get those wrong.
+The answer has to have one sentence for every ball. Before one goes out, the server checks it. A sentence with a number or a player's name in it is left out, because the AI could get those wrong. So is one with a place, a kind of ball or an event that the ball's own line doesn't have. In the trials, for example, the AI sent a ball to long-on that had gone to long-off. About 3 sentences in 100 were left out, and for those balls fans keep the simulator's line.
+
+The check goes by a list of words, so a wrong shot can still get through. That's rare, because the right one is in the data.
 
 ### Ask the match
 

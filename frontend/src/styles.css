@@ -368,10 +368,12 @@ button { cursor: pointer; }
 }
 /* The middle of the first line is as high as the middle of the ball's mark. */
 .feed-number, .feed-ball div { padding-top: calc((1.875rem - 1lh) / 2); }
-.feed-number, .feed-ai, .feed-note { color: var(--ink-soft); }
+.feed-number, .feed-how, .feed-note { color: var(--ink-soft); }
+.feed-how::first-letter { text-transform: uppercase; }
 .feed-note { margin-bottom: 0.5rem; }
 /* The ball that has just been bowled */
 .feed li:first-child.feed-ball { font-size: 1.25rem; font-weight: 600; line-height: 1.25; padding-bottom: 0.6rem; }
+.feed li:first-child .feed-how { font-size: 1rem; font-weight: 400; line-height: 1.4; margin-top: 0.15rem; }
 
 .feed-over, .feed-innings {
   margin: 0.5rem 0;

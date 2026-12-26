@@ -26,7 +26,7 @@ Both come from [backend/seed/users.json](backend/seed/users.json).
 | Every ball to everyone who's watching. A phone that loses its signal catches up on the balls it missed | done |
 | Predicting the next over for points, with a live leaderboard | done |
 | A chat where a word filter and an AI keep abuse out | done |
-| Commentary: a plain line for every ball, and after the over a sentence from an AI | done |
+| Commentary: every ball says right away what happened and how, and after the over an AI puts that into words | done |
 | Asking about the match and getting an answer in the same language. An AI words it, but the numbers come from the database | done |
 | A page made for phones, that also works with a keyboard or a screen reader | done |
 | A summary from an AI after each innings | not built |
@@ -115,7 +115,7 @@ The page gets every ball over a WebSocket on `/ws?matchId=demo`. Watching needs 
 | `snapshot` | first, for a new visitor | The match, every ball of the current loop, the leaderboard and the last 50 chat messages |
 | `replay` | first, for someone coming back | The same without the balls, and in `missed` how many balls follow |
 | `ball` | for each ball they missed, oldest first, and then for each new one as soon as it's saved | The ball and its `seq`. A new one also has the score, and a missed one its commentary |
-| `commentary` | right behind each new ball, and again after the over | The ball's `seq` and its plain line in `text`. The second time, the AI's sentence is in `ai`. It's a message of its own so that slow commentary can't hold up the score. |
+| `commentary` | right behind each new ball, and again after the over | The ball's `seq` and what happened in `text`. The second time, the AI's sentence is in `ai`. It's a message of its own so that slow commentary can't hold up the score. |
 | `over_end`, `innings_end`, `match_end`, `loop_start` | when they happen | The over's runs, the innings total, the result, or the next toss |
 | `leaderboard` | after each full over | The 20 fans with the most points. Your own rank isn't in it, because everyone gets the same message. `GET /api/matches/:id/leaderboard` has that. |
 | `chat` | when a fan writes something | The message, with its `id`, the fan's name and the time. The fan who wrote it also gets it back from the API, so the page uses the `id` to show it once. |
