@@ -4,9 +4,11 @@ A mobile-first live cricket match centre: a simulated match bowls one ball every
 
 Live link: https://krikbuzz-production-cad50ff7.up.railway.app
 
+You can watch and ask questions without a login. To predict and chat, sign up on the site with any email address (it never sends any mail), or use the demo fan from [backend/seed/users.json](backend/seed/users.json). The demo admin is in there too.
+
 [ARCHITECTURE.md](ARCHITECTURE.md) explains how it works inside.
 
-It's still being built. So far it:
+The site:
 
 - shows the live score, ball by ball, and the full scorecard. A phone that loses its signal catches up on the balls it missed.
 - lets fans predict the next over for points, with a leaderboard.
@@ -53,7 +55,7 @@ The API, prediction, chat, ask and live feed tests use a second, throwaway datab
 
 ## API
 
-Everything is JSON under `/api`. To call a route that needs a login, send the token you got from register or login as `Authorization: Bearer <token>`. The demo fan and admin logins are in `backend/seed/users.json`.
+Everything is JSON under `/api`. To call a route that needs a login, send the token you got from register or login as `Authorization: Bearer <token>`.
 
 | Route | Who can call it | What it does |
 |---|---|---|
