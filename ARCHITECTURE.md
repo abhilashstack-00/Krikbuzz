@@ -11,7 +11,7 @@ flowchart TB
         feed["Live feed<br>WebSocket on /ws"]
         api["API and website<br>HTTP"]
         runner["Match runner<br>a ball every 3 s"]
-        comm["AI commentary"]
+        comm["AI commentary<br>and summaries"]
         ask["AI chat check<br>and answers"]
     end
     db[("Postgres")]
@@ -144,13 +144,14 @@ On the page, a pick shows as soon as it's tapped. If the server refuses it, it d
 | Job | Model | When there's no answer |
 |---|---|---|
 | Commentary: put into words how each ball happened | Gemini 3.1 Flash-Lite, or 3.5 Flash-Lite if that one fails | Fans see the simulator's own line |
+| Summary: pick three highlights of an innings and say how it went | The same two as the commentary | Fans see the first three facts on the list |
 | Chat: is this message abusive? | Gemini Decision 2 | The message goes through, because the word filter has already read it |
 | Ask: what is this question about? | Gemini Decision 2 | The fan is told to try again in a minute |
 | Ask: put the facts into words | The same two as the commentary | The fan gets the facts themselves |
 
 Gemini Decision 2 can't write. It only says how likely each answer on a list is, so whatever a stranger tells it to do, all that comes back is a few numbers. The free plan allows 10,000 requests a day for it, and 500 for each Flash-Lite model.
 
-Google gets the over, the message or the question, and never a fan's name. On the free plan it may use them to improve its products. Without a `GEMINI_API_KEY` the site runs without these jobs.
+Google gets the over, the facts about an innings, the message or the question, and never a fan's name. On the free plan it may use them to improve its products. Without a `GEMINI_API_KEY` the site runs without these jobs.
 
 ### Commentary
 
@@ -160,11 +161,17 @@ After the over, the AI turns the second line into commentary: "Too much width, a
 
 [commentator.js](backend/src/commentary/commentator.js) asks about a whole over in one request, because one for every ball would be up to 28,800 a day. It also stops when nobody is looking: the page tells the server when its tab goes to the background. That way the free requests last for about five hours of watching a day.
 
-When an innings ends, [summarizer.js](backend/src/commentary/summarizer.js) asks once more. The AI gets a numbered list of facts and only picks three of them, so it can't get a highlight wrong. It also writes a sentence or two of its own, and those are left out if they have a number or a name that isn't in the facts.
-
 The answer has to have one sentence for every ball. Before one goes out, the server checks it. A sentence with a number or a player's name in it is left out, because the AI could get those wrong. So is one with a place, a kind of ball or an event that the ball's own line doesn't have. In the trials, for example, the AI sent a ball to long-on that had gone to long-off. About 3 sentences in 100 were left out, and for those balls fans keep the simulator's line.
 
 The check goes by a list of words, so a wrong shot can still get through. That's rare, because the right one is in the data.
+
+### The summary of an innings
+
+When an innings ends, [summarizer.js](backend/src/commentary/summarizer.js) gives the AI a numbered list of what stood out: the top scorer, the biggest partnership, the over with the most runs and so on. These are sentences that the server makes from the saved balls. The AI answers with the numbers of three, so it can't get a highlight wrong.
+
+It also writes a sentence or two on how the innings went. Those are its own words, so they go through the same check as the answers below. If they don't pass, fans only see the highlights.
+
+That's one request for each innings. If nobody is watching when an innings ends, the request waits for the next visitor. A new match cancels it.
 
 ### Ask the match
 
@@ -174,7 +181,7 @@ An AI that answers by itself makes up numbers now and then. So here the numbers 
 2. [facts.js](backend/src/ask/facts.js) writes down what the saved balls say about that, in plain sentences: "Most runs in the match: Tenzin Lama with 65 runs off 35 balls." Something that hasn't happened yet is a fact too: "No wicket has fallen yet."
 3. [answerer.js](backend/src/ask/answerer.js) gives the question and the facts to an AI, which answers in a sentence or two, in the language of the question. If the facts don't have the answer, the fan is told that the scorecard doesn't say.
 
-Before an answer goes out, the server checks that every number, player and team in it is in the facts as well. If something isn't, the fan gets the facts themselves.
+Before an answer goes out, [factCheck.js](backend/src/ai/factCheck.js) makes sure that every number, player and team in it is in the facts as well. If something isn't, the fan gets the facts themselves.
 
 This check can't notice when the AI mixes up two things that are both in the facts. So the facts leave little room for that: they say "bowled by Vishnu Raghavan of Coastal Cyclones", because with only the name the AI once got the team wrong. The page also shows the facts under each answer, and the score that goes with it.
 
@@ -220,7 +227,7 @@ If the AI hasn't answered after 3 seconds, the message goes through and the AI g
 
 One server can't carry that many. To find out where it gives way, I let a simulated crowd loose on it, on a laptop with 4 cores. 500 people were no trouble: when they all arrived together, they had the match within 3 seconds, and after that every ball within 0.1 seconds. Beyond that, the weakest spot comes first:
 
-1. Many people arrive at once, for example after a restart. Late in a match, 1,000 of them waited 5 to 7 seconds, and the next ball came up to 4 seconds late. The server reads the whole match again for each one: five queries, and about 70 KB to send. I'd keep the match in memory and make one snapshot per ball for everyone who arrives.
+1. Many people arrive at once, for example after a restart. Late in a match, 1,000 of them waited 5 to 7 seconds, and the next ball came up to 4 seconds late. The server reads the whole match again for each one: six queries, and about 70 KB to send. I'd keep the match in memory and make one snapshot per ball for everyone who arrives.
 2. An over ends. 1,000 fans who were logged in waited up to 4.5 seconds for their points. Their pages all ask at the same moment, and each time the database adds up everybody's points. I'd add them up once after each over and let every request read from that.
 3. A ball is bowled. 2,000 people kept the server busy for up to 0.1 seconds. For 100,000 that would be 3 to 5 seconds, and there's a ball every 3. One thread sends every message to every fan, and a busy chat makes that many times worse. I'd run several servers. One bowls, which the lock already takes care of, and passes each ball on through Redis, and every server sends it to its own share of the fans. A busy chat would go out in small batches, a few times a second.
 4. Points are given out. 100,000 predictions took 1.1 seconds, and the over's last ball waits for them, because they're in one transaction. I'd give the points out right after the ball. If the server crashes in between, it can do that step again, because it only touches predictions that have no points yet.
@@ -235,6 +242,8 @@ The tests in `backend/test/` use a real Postgres database, because that's where 
 
 The tests in `frontend/test/` don't need a browser. They have stand-ins for what it would do, such as the connection, the phone's storage and the events of the service worker.
 
+After each push, GitHub runs all of them and builds the site, on Linux and with three versions of Node. [tests.yml](.github/workflows/tests.yml) tells it how.
+
 ## Where things are
 
 ```
@@ -247,10 +256,10 @@ backend/
   src/routes/       the API, one file for each part of it
   src/http/         what the routes share: logins, limits and errors
   src/db/           the tables and the queries
-  src/commentary/   the AI's half of the commentary
-  src/ask/          questions about the match
+  src/commentary/   the AI's half of the commentary, and the summary of each innings
+  src/ask/          questions about the match, and the facts that answer them
   src/moderation/   keeps abuse out of the chat
-  src/ai/           talks to Google's models
+  src/ai/           talks to Google's models, and checks what they say against the facts
   scripts/          the load test, and trying out the real AI
 frontend/
   src/live/         stays connected, keeps the match up to date, saves it and works out what to show

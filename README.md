@@ -70,6 +70,8 @@ The load test watches your own server. Add an address to test another one: `npm 
 
 The API, prediction, chat, ask and live feed tests use a second, throwaway database so they never touch your match data. Without one they're skipped. Create it once with `docker exec krikbuzz-pg createdb -U krikbuzz krikbuzz_test`, then uncomment `TEST_DATABASE_URL` in `backend/.env`.
 
+GitHub also runs all the tests after each push, and shows [the results](https://github.com/abhilashstack-00/Krikbuzz/actions).
+
 ## API
 
 Everything is JSON under `/api`. To call a route that needs a login, send the token you got from signup or login as `Authorization: Bearer <token>`.
@@ -162,4 +164,4 @@ I built Krikbuzz Live with Claude Code, an AI that works in my project folder. I
 - 23 Dec: the live feed, the match screen, predictions, the leaderboard and the chat
 - 24 Dec: the AI commentary
 - 25 Dec: asking the match, the scorecard, the load test and ARCHITECTURE.md
-- 26 Dec: comparing everything with the brief, the contract tests, commentary that keeps to the ball data, a scorecard that works offline, and the innings summary
+- 26 Dec: comparing everything with the brief, the contract tests, commentary that keeps to the ball data, a scorecard that works offline, the innings summary, and tests that run on GitHub after each push
