@@ -46,10 +46,14 @@ function leaders(cards, value) {
   return best === 0 ? [] : cards.filter((card) => value(card) === best);
 }
 
-// How a ball happened, such as "slower ball on off stump, chipped to mid-off". A ball that was saved
-// before the simulator decided that has nothing to say.
-const howItHappened = (ball) => (ball.how ? ` How it happened: ${ball.how}.` : '');
-const wicketOf = ({ balls }, player) => balls.find((b) => b.dismissed === player);
+// What happened on a ball and how, such as "caught off Akash Rai, slower ball, hit high to long-off".
+// A ball that was saved before the simulator decided the second part doesn't have it.
+const withHow = (what, { how }) => (how ? `${what}, ${how}` : what);
+
+function howTheyGotOut({ balls, players }, player) {
+  const ball = balls.find((b) => b.dismissed === player);
+  return `How ${players[player].name} got out: ${withHow(howOut(ball.wicketKind, players[ball.bowler].name), ball)}.`;
+}
 
 const batting = ({ players }, card) => `${players[card.id].name} with ${count(card.runs, 'run')} off ${count(card.balls, 'ball')}`;
 const bowling = ({ players }, card) => (
@@ -135,8 +139,9 @@ function aboutPlayers(match, { players: asked }) {
     return [
       `${name} plays for ${teams[team].name}.`,
       bat
-        ? `${name} has scored ${count(bat.runs, 'run')} off ${count(bat.balls, 'ball')}, with ${count(bat.fours, 'four')} and ${count(bat.sixes, 'six', 'sixes')}, a strike rate of ${bat.strikeRate}, and is ${bat.out ? `out, ${howOut(bat.out.kind, players[bat.out.bowler].name)}.${howItHappened(wicketOf(match, id))}` : 'not out.'}`
+        ? `${name} has scored ${count(bat.runs, 'run')} off ${count(bat.balls, 'ball')}, with ${count(bat.fours, 'four')} and ${count(bat.sixes, 'six', 'sixes')}, a strike rate of ${bat.strikeRate}, and is ${bat.out ? 'out' : 'not out'}.`
         : `${name} hasn't batted in this match.`,
+      ...(bat?.out ? [howTheyGotOut(match, id)] : []),
       bowl
         ? `${name} has bowled ${bowl.overs} overs and taken ${count(bowl.wickets, 'wicket')} for ${count(bowl.runs, 'run')}, ${perOver(bowl.runs, bowl.legalBalls)}, with ${count(bowl.dots, 'dot ball')}, ${count(bowl.wides, 'wide')} and ${count(bowl.noballs, 'no-ball')}.`
         : `${name} hasn't bowled in this match.`,
@@ -222,7 +227,7 @@ function aboutWickets(match) {
   const newestFirst = innings.toReversed().flatMap((inn) => inn.fallOfWickets.toReversed().map((fall) => ({ ...fall, inn })));
   return newestFirst.map(({ wicket, runs, over, player, inn }, i) => {
     const card = inn.batters.find((b) => b.id === player);
-    return `${i === 0 ? 'The last wicket to fall was' : 'Before that came'} wicket ${wicket} of ${teams[inn.battingTeam].name}: ${players[player].name}, ${howOut(card.out.kind, players[card.out.bowler].name)}, out for ${card.runs} off ${count(card.balls, 'ball')}. It fell in over ${parseInt(over, 10) + 1} (ball ${over}), with the score on ${runs}.${howItHappened(wicketOf(match, player))}`;
+    return `${i === 0 ? 'The last wicket to fall was' : 'Before that came'} wicket ${wicket} of ${teams[inn.battingTeam].name}: ${players[player].name}, out for ${card.runs} off ${count(card.balls, 'ball')}. It fell in over ${parseInt(over, 10) + 1} (ball ${over}), with the score on ${runs}. ${howTheyGotOut(match, player)}`;
   });
 }
 
@@ -230,7 +235,7 @@ function aboutNow(match) {
   const { balls, innings, players, score, teams, result } = match;
   const last = balls.at(-1);
   if (!last) return [];
-  const lastBall = `The last ball: ${describeBall(match, last)}.${howItHappened(last)}`;
+  const lastBall = `The last ball: ${withHow(describeBall(match, last), last)}.`;
   if (result) return [`Nobody is batting, because the match is over. ${result}.`, lastBall];
   if (last.innings < score.innings) return [`The first innings has just ended, and ${teams[score.battingTeam].name} bat next.`, lastBall];
 

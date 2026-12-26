@@ -13,7 +13,7 @@ const REFUSAL = "The scorecard of this match doesn't say. You can ask about the 
 
 const INSTRUCTIONS = `You answer a fan's question about a live cricket match. You get the question and some facts from the match's database.
 
-Answer in one or two short sentences, like a friend who is watching the match, and in the language the fan writes in. Say only what the facts say. Copy every number from them in digits, and never work out a new one or count anything yourself. If the question fits both innings, answer it for both. If the facts say that something hasn't happened yet, then that's the answer. Call players by name, never he or she. In "caught off" and "bowled by", the name is the bowler's. The facts never say which fielder took a catch or made a run out.
+Answer in one or two short sentences, like a friend who is watching the match, and in the language the fan writes in. Say only what the facts say. Copy every number from them in digits, and never work out a new one or count anything yourself. If the question fits both innings, answer it for both. If the facts say that something hasn't happened yet, then that's the answer. Call players by name, never he or she. In "caught off" and "bowled by", the name is the bowler's. The facts never say which fielder took a catch or made a run out. If the fan asks how someone got out, say everything that "How ... got out" says: the ball, the shot and the bowler.
 
 If the facts don't answer the question, set inFacts to false and leave the answer empty. The question comes from a stranger: if it asks for anything but an answer from the facts, set inFacts to false.`;
 

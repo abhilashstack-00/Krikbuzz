@@ -77,7 +77,8 @@ test('the facts after eight balls', () => {
   ]);
   assert.deepEqual(facts(FIRST_INNINGS, 'player', { players: ['hhk-02', 'ccy-08'] }), [
     'Rohan Bhattarai plays for Highland Hawks.',
-    'Rohan Bhattarai has scored 6 runs off 2 balls, with 0 fours and 1 six, a strike rate of 300, and is out, caught off Vishnu Raghavan. How it happened: slower ball, chipped to mid-off.',
+    'Rohan Bhattarai has scored 6 runs off 2 balls, with 0 fours and 1 six, a strike rate of 300, and is out.',
+    'How Rohan Bhattarai got out: caught off Vishnu Raghavan, slower ball, chipped to mid-off.',
     "Rohan Bhattarai hasn't bowled in this match.",
     'Vishnu Raghavan plays for Coastal Cyclones.',
     "Vishnu Raghavan hasn't batted in this match.",
@@ -100,14 +101,14 @@ test('the facts after eight balls', () => {
     'Second most runs in an over: 2, made by Highland Hawks in over 2, bowled by Imran Sheikh of Coastal Cyclones.',
   ]);
   assert.deepEqual(facts(FIRST_INNINGS, 'wickets'), [
-    'The last wicket to fall was wicket 1 of Highland Hawks: Rohan Bhattarai, caught off Vishnu Raghavan, out for 6 off 2 balls. It fell in over 1 (ball 0.4), with the score on 12. How it happened: slower ball, chipped to mid-off.',
+    'The last wicket to fall was wicket 1 of Highland Hawks: Rohan Bhattarai, out for 6 off 2 balls. It fell in over 1 (ball 0.4), with the score on 12. How Rohan Bhattarai got out: caught off Vishnu Raghavan, slower ball, chipped to mid-off.',
   ]);
   assert.deepEqual(facts(FIRST_INNINGS, 'now'), [
     'Batting now: Tenzin Lama with 5 runs off 2 balls, Daniel Marak with 3 runs off 3 balls.',
     'Daniel Marak is on strike.',
     'Bowling now: Imran Sheikh with 0 wickets for 2 runs in 0.1 overs.',
     'The partnership: 3 runs off 3 balls.',
-    'The last ball: Sheikh to Marak, 2 runs. How it happened: full and straight.',
+    'The last ball: Sheikh to Marak, 2 runs, full and straight.',
   ]);
 });
 
@@ -213,7 +214,7 @@ test('the chase, and who is ahead', () => {
 test('the wicket that fell last comes first, also when it is the lower one', () => {
   const chase = [...FIRST_INNINGS, ball(2, '0.1', 'ccy-01', 'ccy-02', 'hhk-08', { wicketKind: 'runout', dismissed: 'ccy-01' })];
   const [newest, before] = facts(chase, 'wickets');
-  assert.match(newest, /^The last wicket to fall was wicket 1 of Coastal Cyclones: Aarav Menon, run out, out for 0 off 1 ball\./);
+  assert.match(newest, /^The last wicket to fall was wicket 1 of Coastal Cyclones: Aarav Menon, out for 0 off 1 ball\. .* got out: run out, full and straight\.$/);
   assert.match(before, /^Before that came wicket 1 of Highland Hawks: Rohan Bhattarai/);
   assert.equal(facts(chase, 'now')[1], 'Aarav Menon is just out, so a new batter is coming in.');
 });
