@@ -29,18 +29,19 @@ function Total({ runs = '', wickets = '', overs = '.' }) {
 function Situation({ match, view }) {
   const { toss, home, away, oversPerInnings, result } = match;
   const tossLine = `${toss.winner === home.id ? home.name : away.name} won the toss and chose to ${toss.decision}`;
+  const runRate = `Run rate ${view.runRate.toFixed(2)}`;
   let headline = tossLine;
-  let detail = `${match.venue}`;
+  let detail = view.legalBalls > 0 ? `${runRate}. ${match.venue}` : match.venue;
   if (result) {
     headline = result;
     detail = 'The next match starts in a moment.';
   } else if (view.chase) {
     const { first, runsNeeded, ballsLeft, requiredRate } = view.chase;
     headline = `Need ${runsNeeded} from ${ballsLeft} ball${ballsLeft === 1 ? '' : 's'}`;
-    detail = `${view.bowling.name} made ${first.runs}/${first.wickets}. Run rate ${view.runRate.toFixed(2)}, required ${requiredRate.toFixed(2)}.`;
+    detail = `${view.bowling.name} made ${first.runs}/${first.wickets}. ${runRate}, required ${requiredRate.toFixed(2)}.`;
   } else if (view.legalBalls >= 6) {
-    headline = `Heading for ${Math.round(view.runRate * oversPerInnings)} at ${view.runRate.toFixed(2)} an over`;
-    detail = `${tossLine}.`;
+    headline = `Heading for ${Math.round(view.runRate * oversPerInnings)}`;
+    detail = `${runRate}. ${tossLine}.`;
   }
   return (
     <div className="situation">
