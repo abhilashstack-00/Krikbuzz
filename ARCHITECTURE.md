@@ -67,7 +67,7 @@ sequenceDiagram
 
 The scorecard isn't saved anywhere. [scorecard.mjs](backend/src/cricket/scorecard.mjs) works it out from the balls every time, and the page uses the same file as the server. So the page, the API and the answers in the Ask tab always agree.
 
-On the live site, 50 people watching at once each got every ball, and 95% of the balls arrived within 80 ms.
+On the live site, 50 people watching at once each got every ball. Half of the balls arrived within 0.1 seconds, and all of them within 0.4.
 
 ## Coming back after a lost signal
 
@@ -203,9 +203,9 @@ If the AI hasn't answered after 3 seconds, the message goes through and the AI g
 
 ## What breaks first at 100,000 fans
 
-One server can't carry that many. To find out where it gives way, I let a simulated crowd loose on it, on a laptop with 4 cores. 500 people were no trouble: when they all arrived together, they had the match within 2.5 seconds, and after that every ball within 0.1 seconds. Beyond that, the weakest spot comes first:
+One server can't carry that many. To find out where it gives way, I let a simulated crowd loose on it, on a laptop with 4 cores. 500 people were no trouble: when they all arrived together, they had the match within 3 seconds, and after that every ball within 0.1 seconds. Beyond that, the weakest spot comes first:
 
-1. Many people arrive at once, for example after a restart. Late in a match, 1,000 of them waited 5 to 6 seconds, and the next ball came up to 3 seconds late. The server reads the whole match again for each one: five queries, and about 60 KB to send. I'd keep the match in memory and make one snapshot per ball for everyone who arrives.
+1. Many people arrive at once, for example after a restart. Late in a match, 1,000 of them waited 5 to 7 seconds, and the next ball came up to 4 seconds late. The server reads the whole match again for each one: five queries, and about 70 KB to send. I'd keep the match in memory and make one snapshot per ball for everyone who arrives.
 2. An over ends. 1,000 fans who were logged in waited up to 4.5 seconds for their points. Their pages all ask at the same moment, and each time the database adds up everybody's points. I'd add them up once after each over and let every request read from that.
 3. A ball is bowled. 2,000 people kept the server busy for up to 0.1 seconds. For 100,000 that would be 3 to 5 seconds, and there's a ball every 3. One thread sends every message to every fan, and a busy chat makes that many times worse. I'd run several servers. One bowls, which the lock already takes care of, and passes each ball on through Redis, and every server sends it to its own share of the fans. A busy chat would go out in small batches, a few times a second.
 4. Points are given out. 100,000 predictions took 1.1 seconds, and the over's last ball waits for them, because they're in one transaction. I'd give the points out right after the ball. If the server crashes in between, it can do that step again, because it only touches predictions that have no points yet.
