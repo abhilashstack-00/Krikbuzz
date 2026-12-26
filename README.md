@@ -71,7 +71,7 @@ Everything is JSON under `/api`. To call a route that needs a login, send the to
 | `GET /api/auth/me` | logged in | The logged-in user |
 | `POST /api/matches/:id/predictions` | logged in | Takes `{ innings, over, bucket }`, where `bucket` is `0-5`, `6-10` or `11+`, and returns the saved `{ prediction }` |
 | `GET /api/matches/:id/predictions` | logged in | Your predictions in the current loop with their points, newest first |
-| `GET /api/matches/:id/leaderboard` | anyone | `{ leaderboard, me }`: the 20 fans with the most points, and your own rank if you send a token |
+| `GET /api/matches/:id/leaderboard` | anyone | `{ leaderboard, me }`: the 100 fans with the most points, and your own rank if you send a token |
 | `POST /api/matches/:id/simulate` | admins | Starts the simulated match afresh: the current loop is abandoned, and a new one begins on the next tick |
 
 Errors come back as `{ "error": "..." }` with a status code: 400 for bad input, 401 when you're not logged in or the password is wrong, 403 when you're not an admin, 404 when there's no such thing, 409 when the email already has an account or the over you're predicting is locked or already predicted, 422 when a chat message or a new fan's name looks abusive, 503 when there's no AI to read a question, and 429 when it's too much: 10 wrong passwords in 15 minutes, 200 sign-ups in an hour or 30 questions in a minute from one IP address, or 5 chat messages in 10 seconds from one fan. Logging in correctly never counts, and neither does a sign-up form with a mistake in it.

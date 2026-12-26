@@ -21,11 +21,11 @@ const STANDINGS = `
   SELECT user_id, sum(points)::int AS points, rank() OVER (ORDER BY sum(points) DESC)::int AS rank
     FROM predictions WHERE match_id = $1 AND points IS NOT NULL GROUP BY user_id`;
 
-async function topFans(pool, matchId) {
+async function topFans(pool, matchId, howMany) {
   const { rows } = await pool.query(
     `SELECT s.rank, s.points, u.id, u.name FROM (${STANDINGS}) s JOIN users u ON u.id = s.user_id
-      ORDER BY s.rank, u.id LIMIT 20`,
-    [matchId]
+      ORDER BY s.rank, u.id LIMIT $2`,
+    [matchId, howMany]
   );
   return rows.map((r) => ({ rank: r.rank, userId: Number(r.id), name: r.name, points: r.points }));
 }

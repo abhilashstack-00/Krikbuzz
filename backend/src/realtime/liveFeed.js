@@ -28,6 +28,8 @@ const { latestMessages } = require('../db/chat');
 const { loadMatch, matchFacts } = require('../db/matches');
 const { topFans } = require('../db/predictions');
 
+const TOP_FANS = 20; // as many as the page shows
+
 function createLiveFeed({ server, pool, runner, chat, commentary, heartbeatMs = 10000 }) {
   const { matchId, ctx } = runner;
   const names = Object.fromEntries(Object.values(ctx.players).map((p) => [p.id, p.name]));
@@ -76,7 +78,7 @@ function createLiveFeed({ server, pool, runner, chat, commentary, heartbeatMs = 
     const now = {
       seq,
       match: { ...matchFacts(match), players: names, battingOrders },
-      leaderboard: await topFans(pool, matchId),
+      leaderboard: await topFans(pool, matchId, TOP_FANS),
       chat: await latestMessages(pool, matchId),
     };
     if (isBack) {
@@ -132,7 +134,7 @@ function createLiveFeed({ server, pool, runner, chat, commentary, heartbeatMs = 
   runner.on('over_end', async ({ seq, complete }) => {
     if (!complete) return; // nobody gets points for an over the innings cut short
     try {
-      broadcast('leaderboard', { matchId, seq, leaderboard: await topFans(pool, matchId) });
+      broadcast('leaderboard', { matchId, seq, leaderboard: await topFans(pool, matchId, TOP_FANS) });
     } catch (err) {
       // Nothing waits for this listener, so an error that got out would stop the server. The next
       // over sends the whole leaderboard again.

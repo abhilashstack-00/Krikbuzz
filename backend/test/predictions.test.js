@@ -192,11 +192,11 @@ describe('Predictions', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () 
     assert.equal((await leaderboard(fan)).me.points, [...scored.values()].reduce((sum, p) => sum + p, 0));
   });
 
-  test('the leaderboard has the top 20, shares a rank between equals, and always shows your own', async () => {
+  test('the leaderboard has the top 100, shares a rank between equals, and always shows your own', async () => {
     const fans = [];
-    for (let i = 0; i < 24; i += 1) fans.push(await newFan());
-    // Fan by fan 230, 220, 220, 200, 190 and so on down to 0, each in two overs.
-    const points = fans.map((_, i) => (i === 2 ? 220 : 230 - i * 10));
+    for (let i = 0; i < 104; i += 1) fans.push(await newFan());
+    // Fan by fan 1030, 1020, 1020, 1000, 990 and so on down to 0, each in two overs.
+    const points = fans.map((_, i) => (i === 2 ? 1020 : 1030 - i * 10));
     for (const [i, fan] of fans.entries()) {
       await pool.query(
         `INSERT INTO predictions (user_id, match_id, loop, innings, over_no, bucket, points)
@@ -209,14 +209,14 @@ describe('Predictions', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () 
 
     const { leaderboard: top, me } = await leaderboard();
     assert.equal(me, null, 'nobody is logged in');
-    assert.equal(top.length, 20);
+    assert.equal(top.length, 100);
     assert.deepEqual(top.slice(0, 4), [
-      { rank: 1, userId: fans[0].id, name: fans[0].name, points: 230 },
-      { rank: 2, userId: fans[1].id, name: fans[1].name, points: 220 },
-      { rank: 2, userId: fans[2].id, name: fans[2].name, points: 220 },
-      { rank: 4, userId: fans[3].id, name: fans[3].name, points: 200 },
+      { rank: 1, userId: fans[0].id, name: fans[0].name, points: 1030 },
+      { rank: 2, userId: fans[1].id, name: fans[1].name, points: 1020 },
+      { rank: 2, userId: fans[2].id, name: fans[2].name, points: 1020 },
+      { rank: 4, userId: fans[3].id, name: fans[3].name, points: 1000 },
     ]);
-    assert.deepEqual((await leaderboard(fans[23])).me, { rank: 24, points: 0 }, 'outside the top 20');
+    assert.deepEqual((await leaderboard(fans[103])).me, { rank: 104, points: 0 }, 'outside the top 100');
     assert.equal((await leaderboard(newcomer)).me, null, 'no over scored yet');
     assert.equal((await api.call('GET', '/api/matches/demo/leaderboard', { token: 'expired' })).status, 401);
   });
