@@ -98,6 +98,18 @@ The page has its own share of the work, in [connection.js](frontend/src/live/con
 
 The balls they missed come one by one, but the page only shows them once the last one is there. After more than five minutes away it asks for the whole match instead, because by then that's less to send than every ball it missed.
 
+## Without a connection
+
+To open without a connection, the page needs two things that are already on the phone: its own files, and a match to show.
+
+The files are the job of [sw.js](frontend/src/sw.js). It's a service worker, a small program that the browser runs beside the page and that sees every request the page makes. On the first visit it saves the page with its script, styles and fonts. If the server hasn't answered within 3 seconds, the page opens from there.
+
+The match is saved by the page itself, after every ball, in [savedMatch.js](frontend/src/live/savedMatch.js). The score and the scorecard are always worked out from the balls, so they come out right without a connection too.
+
+An old score must not look like a live one. After 3 seconds without a connection the board says "Offline", and the guessing game makes way for the time the score is from. A page that has just been opened does that sooner, as soon as it's clear that it can't connect. Once it can, it asks for the whole match, and that takes the place of the saved one.
+
+Saved files bring a danger of their own: fans could be stuck with an old version. So whenever the server answers, the page comes from there. Each build also puts a new list of files into the service worker. The browser notices, saves the new files and deletes the old ones. The API's answers are never saved.
+
 ## What's in the database
 
 | Table | One row is |
@@ -180,10 +192,10 @@ If the AI hasn't answered after 3 seconds, the message goes through and the AI g
 
 | What happens | What the server does | What fans notice |
 |---|---|---|
-| A phone loses its signal | It drops the phone after about half a minute without a sign of life | "Reconnecting", and then the balls they missed |
+| A phone loses its signal | It drops the phone after about half a minute without a sign of life | "Reconnecting", after 3 seconds "Offline" and the time of the score, and then the balls they missed |
 | The database can't be reached | The next ball can't be saved, so it isn't announced. The runner tries again every 3 seconds | The score stands still, and then a new match starts |
 | The connection breaks while a ball is being saved | The runner can't tell whether the ball got through. So it trusts the database and starts a new match from there, and `seq` carries on after the last ball that did | A new match starts early |
-| The server restarts | Half a match can't go on, because its state was only in memory. It's marked as abandoned and a new one starts, with `seq` carrying on | A few seconds of "Reconnecting", and then a new match |
+| The server restarts | Half a match can't go on, because its state was only in memory. It's marked as abandoned and a new one starts, with `seq` carrying on | A few seconds of "Reconnecting" or "Offline", and then a new match |
 | Two servers run at once, during a deploy | Only the one that holds a lock in Postgres may bowl, and it saves the balls on the connection that has the lock. If it loses that, it can't save another ball. The other server waits until the lock is free | The same as a restart |
 | Someone sends the live feed something broken or far too big | It hangs up on them | Nothing |
 
@@ -218,6 +230,8 @@ The steps for coming back would stay the same. They only need the `seq` and the 
 
 The tests in `backend/test/` use a real Postgres database, because that's where the hard cases are: two predictions at the same moment, an over whose last ball can't be saved, a ball that's bowled while a phone is still catching up. One of them runs the page's own code against the real live feed, cuts the connection again and again, and then checks that the page has every ball. Another file, [contract.test.js](backend/test/contract.test.js), goes through the addresses and names that other programs rely on, one by one. The AI is replaced by a small stand-in, so the tests are quick and always give the same result. `npm run try-ai -w backend` and `npm run try-ask -w backend` ask the real one.
 
+The tests in `frontend/test/` don't need a browser. They have stand-ins for what it would do, such as the connection, the phone's storage and the events of the service worker.
+
 ## Where things are
 
 ```
@@ -236,7 +250,9 @@ backend/
   src/ai/           talks to Google's models
   scripts/          the load test, and trying out the real AI
 frontend/
-  src/live/         stays connected, keeps the match up to date and works out what to show
+  src/live/         stays connected, keeps the match up to date, saves it and works out what to show
   src/fan/          the login and the fan's own predictions
   src/components/   what's on the screen
+  src/sw.js         opens the page without a connection
+  public/           the icons, and what a phone needs to know to install the page like an app
 ```

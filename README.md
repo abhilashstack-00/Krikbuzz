@@ -29,9 +29,10 @@ Both come from [backend/seed/users.json](backend/seed/users.json).
 | Commentary: every ball says right away what happened and how, and after the over an AI puts that into words | done |
 | Asking about the match and getting an answer in the same language. An AI words it, but the numbers come from the database | done |
 | A page made for phones, that also works with a keyboard or a screen reader | done |
+| A scorecard that works offline. Once the page has been open on a phone, it opens there [without a connection](#without-a-connection) too | done |
 | A summary from an AI after each innings | not built |
 | Several servers that share the crowd | not built, but ARCHITECTURE.md says [how it would work](ARCHITECTURE.md#what-breaks-first-at-100000-fans) |
-| Push notifications, a scorecard that works offline, questions by voice | not built |
+| Push notifications, questions by voice | not built |
 
 ## Run it locally
 
@@ -125,6 +126,14 @@ Every ball has a number, its `seq`, that goes up by one and never resets. To cat
 
 The page only ever sends `hidden` when its tab goes to the background, and `visible` when it's back. That way the AI doesn't write commentary for a tab that nobody is looking at.
 
+## Without a connection
+
+The page also opens without a connection, on any phone or computer where it has been open before. It shows the match as it was at the last ball that arrived, with the scorecard, and says from what time that is. Predicting, chatting and asking have to wait. When the signal is back, the match goes on by itself.
+
+To try it, open the live link, wait for a ball, switch on flight mode and open the page again. With "Add to Home screen" in the browser's menu it also gets an icon and opens like an app.
+
+On your own computer this only works after `npm run build` and `npm start`, because `npm run dev` leaves it out. ARCHITECTURE.md explains [how it works](ARCHITECTURE.md#without-a-connection).
+
 ## The simulated match
 
 `backend/seed/` holds the two fictional teams of 11, the settings of the `demo` match with the simulator's odds, and the demo logins. The match starts again half a minute after it ends, with a new toss.
@@ -152,4 +161,4 @@ I built Krikbuzz Live with Claude Code, an AI that works in my project folder. I
 - 23 Dec: the live feed, the match screen, predictions, the leaderboard and the chat
 - 24 Dec: the AI commentary
 - 25 Dec: asking the match, the scorecard, the load test and ARCHITECTURE.md
-- 26 Dec: comparing everything with the brief, the contract tests, and commentary that keeps to the ball data
+- 26 Dec: comparing everything with the brief, the contract tests, commentary that keeps to the ball data, and a scorecard that works offline
