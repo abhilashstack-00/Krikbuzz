@@ -33,7 +33,7 @@ export function useAccount() {
     user: account?.user ?? null,
     token: account?.token ?? null,
     logIn: async (form) => change(await request('/auth/login', { method: 'POST', body: form })),
-    signUp: async (form) => change(await request('/auth/register', { method: 'POST', body: form })),
+    signUp: async (form) => change(await request('/auth/signup', { method: 'POST', body: form })),
     logOut: () => change(null),
   };
 }

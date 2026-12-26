@@ -1,17 +1,19 @@
-// GET /api/leaderboard   { top, me }
-// top is the 20 fans with the most points. me is your own rank and points if you're logged in and
-// have had an over scored, and null otherwise.
+// GET /api/matches/:id/leaderboard   { leaderboard, me }
+// leaderboard is the 20 fans with the most points. me is your own rank and points if you're logged in
+// and have had an over scored, and null otherwise.
 
 const express = require('express');
 const { topFans, standingOf } = require('../db/predictions');
+const { requireMatch } = require('../http/requireMatch');
 
 function leaderboardRoutes({ pool, auth }) {
-  const router = express.Router();
+  const router = express.Router({ mergeParams: true });
 
-  router.get('/', auth.optionalUser, async (req, res) => {
+  router.get('/', requireMatch(pool), auth.optionalUser, async (req, res) => {
+    const { id } = req.params;
     res.json({
-      top: await topFans(pool),
-      me: req.user && await standingOf(pool, req.user.id),
+      leaderboard: await topFans(pool, id),
+      me: req.user && await standingOf(pool, id, req.user.id),
     });
   });
 

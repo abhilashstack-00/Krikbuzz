@@ -9,9 +9,9 @@ afterEach(() => mock.restoreAll());
 
 test('sends the login and the body, and returns the JSON', async () => {
   const fetched = answerWith(() => Response.json({ prediction: 'saved' }, { status: 201 }));
-  assert.deepEqual(await request('/predictions', { method: 'POST', token: 'abc', body: { over: 3 } }), { prediction: 'saved' });
+  assert.deepEqual(await request('/matches/demo/predictions', { method: 'POST', token: 'abc', body: { over: 3 } }), { prediction: 'saved' });
   const [url, options] = fetched.mock.calls[0].arguments;
-  assert.equal(url, '/api/predictions');
+  assert.equal(url, '/api/matches/demo/predictions');
   assert.deepEqual(options, {
     method: 'POST', headers: { authorization: 'Bearer abc', 'content-type': 'application/json' }, body: '{"over":3}',
   });
@@ -24,10 +24,10 @@ test("passes on the server's own explanation", async () => {
 
 test('says so when there is no connection', async () => {
   answerWith(() => { throw new TypeError('Failed to fetch'); });
-  await assert.rejects(request('/leaderboard'), { message: "Can't reach the server. Check your connection and try again." });
+  await assert.rejects(request('/matches'), { message: "Can't reach the server. Check your connection and try again." });
 });
 
 test("explains the host's own error page, which isn't JSON", async () => {
   answerWith(() => new Response('<h1>Bad gateway</h1>', { status: 502 }));
-  await assert.rejects(request('/leaderboard'), { message: 'The server is busy. Try again in a moment.', status: 502 });
+  await assert.rejects(request('/matches'), { message: 'The server is busy. Try again in a moment.', status: 502 });
 });

@@ -16,7 +16,7 @@ const { JWT_SECRET, serve, newFan: addFan } = require('./helpers');
 const DB_URL = process.env.TEST_DATABASE_URL;
 
 test('the right range earns 10 points and the one next to it 3', () => {
-  const earned = (runs) => ['low', 'mid', 'high'].map((bucket) => pointsFor(bucket, runs));
+  const earned = (runs) => ['0-5', '6-10', '11+'].map((bucket) => pointsFor(bucket, runs));
   for (const [runs, points] of [
     [0, [10, 3, 0]], [5, [10, 3, 0]],
     [6, [3, 10, 3]], [10, [3, 10, 3]],
@@ -33,10 +33,10 @@ describe('Predictions', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () 
   const newFan = () => addFan(pool, 'prediction-test.local');
   const nextOver = async () => (await api.call('GET', '/api/matches')).json.matches.find((m) => m.id === 'demo').nextOver;
   const predict = async (fan, bucket, over) => (
-    api.call('POST', '/api/predictions', { token: fan.token, body: { matchId: 'demo', bucket, ...(over ?? await nextOver()) } })
+    api.call('POST', '/api/matches/demo/predictions', { token: fan.token, body: { bucket, ...(over ?? await nextOver()) } })
   );
-  const picksOf = async (fan) => (await api.call('GET', '/api/predictions?matchId=demo', { token: fan.token })).json.predictions;
-  const leaderboard = async (fan) => (await api.call('GET', '/api/leaderboard', { token: fan?.token })).json;
+  const picksOf = async (fan) => (await api.call('GET', '/api/matches/demo/predictions', { token: fan.token })).json.predictions;
+  const leaderboard = async (fan) => (await api.call('GET', '/api/matches/demo/leaderboard', { token: fan?.token })).json;
 
   // Bowls until the current over is finished, and returns the engine's summary of it.
   // beforeBall runs before each ball.
@@ -89,43 +89,44 @@ describe('Predictions', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () 
   test('the next over is open while this one is bowled, and locks at its first ball', async () => {
     const [early, late] = [await newFan(), await newFan()];
     assert.deepEqual(await nextOver(), { innings: 1, over: 0 }, 'before the first ball');
-    const first = await predict(early, 'mid');
+    const first = await predict(early, '6-10');
     assert.equal(first.status, 201);
-    assert.deepEqual(first.json.prediction, { innings: 1, over: 0, bucket: 'mid', points: null, status: 'waiting' });
-    const tooEarly = await predict(late, 'mid', { innings: 1, over: 1 });
+    assert.deepEqual(first.json.prediction, { innings: 1, over: 0, bucket: '6-10', points: null, status: 'waiting' });
+    const tooEarly = await predict(late, '6-10', { innings: 1, over: 1 });
     assert.deepEqual([tooEarly.status, tooEarly.json.error], [409, 'That over is not open yet']);
 
     await runner.bowlOne();
-    const tooLate = await predict(late, 'mid', { innings: 1, over: 0 });
+    const tooLate = await predict(late, '6-10', { innings: 1, over: 0 });
     assert.deepEqual([tooLate.status, tooLate.json.error], [409, 'Too late for that over']);
     await finishOver();
     assert.deepEqual(await nextOver(), { innings: 1, over: 1 });
-    assert.equal((await predict(late, 'mid')).status, 201, 'still open between the two overs');
+    assert.equal((await predict(late, '6-10')).status, 201, 'still open between the two overs');
     await runner.bowlOne();
-    assert.equal((await predict(early, 'mid', { innings: 1, over: 1 })).status, 409, 'locked again');
+    assert.equal((await predict(early, '6-10', { innings: 1, over: 1 })).status, 409, 'locked again');
   });
 
   test('a fan gets one prediction per over, even if two arrive together', async () => {
     const fan = await newFan();
     const over = await nextOver();
-    const both = await Promise.all([predict(fan, 'low', over), predict(fan, 'high', over)]);
+    const both = await Promise.all([predict(fan, '0-5', over), predict(fan, '11+', over)]);
     assert.deepEqual(both.map((r) => r.status).sort(), [201, 409]);
-    assert.equal((await predict(fan, 'mid', over)).status, 409, 'no changing it later either');
+    assert.equal((await predict(fan, '6-10', over)).status, 409, 'no changing it later either');
     const kept = both.find((r) => r.status === 201).json.prediction;
     assert.deepEqual(await picksOf(fan), [kept]);
   });
 
   test('requests that make no sense are refused', async () => {
     const fan = await newFan();
-    const good = { matchId: 'demo', innings: 1, over: 0, bucket: 'mid' };
-    const send = async (body, token = fan.token) => (await api.call('POST', '/api/predictions', { token, body })).status;
-    assert.equal(await send(good, null), 401);
-    for (const bad of [{ bucket: 'huge' }, { bucket: undefined }, { over: '0' }, { over: 0.5 }, { innings: null }, { matchId: 7 }]) {
+    const good = { innings: 1, over: 0, bucket: '6-10' };
+    const send = async (body, { token = fan.token, match = 'demo' } = {}) => (
+      (await api.call('POST', `/api/matches/${match}/predictions`, { token, body })).status
+    );
+    assert.equal(await send(good, { token: null }), 401);
+    for (const bad of [{ bucket: '0-6' }, { bucket: undefined }, { over: '0' }, { over: 0.5 }, { innings: null }]) {
       assert.equal(await send({ ...good, ...bad }), 400, JSON.stringify(bad));
     }
-    assert.equal(await send({ ...good, matchId: 'no-such-match' }), 404);
-    assert.equal((await api.call('GET', '/api/predictions?matchId=demo')).status, 401);
-    assert.equal((await api.call('GET', '/api/predictions', { token: fan.token })).status, 400);
+    assert.equal(await send(good, { match: 'no-such-match' }), 404);
+    assert.equal((await api.call('GET', '/api/matches/demo/predictions')).status, 401);
     assert.deepEqual(await picksOf(fan), []);
   });
 
@@ -142,44 +143,44 @@ describe('Predictions', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () 
 
   test('an over whose last ball could not be saved gives its points once, for the ball that counts', async () => {
     const fan = await newFan();
-    await predict(fan, 'mid');
+    await predict(fan, '6-10');
     loseNextScore = true;
     await assert.rejects(finishOver(), /the connection dropped/);
     assert.equal(loseNextScore, false, 'the points had been worked out');
     assert.deepEqual((await picksOf(fan)).map((p) => p.points), [null]);
 
     const { runs } = await finishOver();
-    assert.deepEqual((await picksOf(fan)).map((p) => p.points), [pointsFor('mid', runs)]);
-    assert.equal((await leaderboard(fan)).me.points, pointsFor('mid', runs));
+    assert.deepEqual((await picksOf(fan)).map((p) => p.points), [pointsFor('6-10', runs)]);
+    assert.equal((await leaderboard(fan)).me.points, pointsFor('6-10', runs));
   });
 
   test('the same over of the next match is a new prediction, and the old points stay', async () => {
     const fan = await newFan();
-    await predict(fan, 'mid', { innings: 1, over: 0 });
+    await predict(fan, '6-10', { innings: 1, over: 0 });
     const { runs } = await finishOver();
     await runner.restartFromDatabase('Abandoned: test run');
     assert.deepEqual(await picksOf(fan), [], 'nothing predicted in this match yet');
-    assert.equal((await predict(fan, 'low', { innings: 1, over: 0 })).status, 201);
-    assert.deepEqual((await leaderboard(fan)).me, { rank: 1, points: pointsFor('mid', runs) });
+    assert.equal((await predict(fan, '0-5', { innings: 1, over: 0 })).status, 201);
+    assert.deepEqual((await leaderboard(fan)).me, { rank: 1, points: pointsFor('6-10', runs) });
   });
 
   test('over a whole match, each full over scores and the ones cut short do not count', async () => {
     const fan = await newFan();
-    const scored = new Map(); // every full over, and what 'mid' earns for it
-    const onOver = (e) => { if (e.complete) scored.set(`${e.innings}/${e.over}`, pointsFor('mid', e.runs)); };
+    const scored = new Map(); // every full over, and what '6-10' earns for it
+    const onOver = (e) => { if (e.complete) scored.set(`${e.innings}/${e.over}`, pointsFor('6-10', e.runs)); };
     runner.on('over_end', onOver);
     let picked = null;
     while (!runner.state.finished) {
       const over = await nextOver();
       const key = over && `${over.innings}/${over.over}`;
       if (over && key !== picked) {
-        assert.equal((await predict(fan, 'mid', over)).status, 201, key);
+        assert.equal((await predict(fan, '6-10', over)).status, 201, key);
         picked = key;
       }
       await runner.bowlOne();
     }
     runner.off('over_end', onOver);
-    assert.equal((await predict(fan, 'mid', { innings: 2, over: 5 })).status, 409, 'nothing is open after the match');
+    assert.equal((await predict(fan, '6-10', { innings: 2, over: 5 })).status, 409, 'nothing is open after the match');
 
     const picks = await picksOf(fan);
     assert.deepEqual(
@@ -199,14 +200,14 @@ describe('Predictions', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () 
     for (const [i, fan] of fans.entries()) {
       await pool.query(
         `INSERT INTO predictions (user_id, match_id, loop, innings, over_no, bucket, points)
-         VALUES ($1, 'demo', 1, 1, 0, 'mid', $2), ($1, 'demo', 1, 1, 1, 'mid', $3)`,
+         VALUES ($1, 'demo', 1, 1, 0, '6-10', $2), ($1, 'demo', 1, 1, 1, '6-10', $3)`,
         [fan.id, points[i], 0]
       );
     }
     const newcomer = await newFan();
-    await predict(newcomer, 'mid');
+    await predict(newcomer, '6-10');
 
-    const { top, me } = await leaderboard();
+    const { leaderboard: top, me } = await leaderboard();
     assert.equal(me, null, 'nobody is logged in');
     assert.equal(top.length, 20);
     assert.deepEqual(top.slice(0, 4), [
@@ -217,6 +218,21 @@ describe('Predictions', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () 
     ]);
     assert.deepEqual((await leaderboard(fans[23])).me, { rank: 24, points: 0 }, 'outside the top 20');
     assert.equal((await leaderboard(newcomer)).me, null, 'no over scored yet');
-    assert.equal((await api.call('GET', '/api/leaderboard', { token: 'expired' })).status, 401);
+    assert.equal((await api.call('GET', '/api/matches/demo/leaderboard', { token: 'expired' })).status, 401);
+  });
+
+  test('a database with the old names for the ranges is brought up to date', async () => {
+    const fan = await newFan();
+    await pool.query('ALTER TABLE predictions DROP CONSTRAINT predictions_bucket_check');
+    await pool.query(
+      `INSERT INTO predictions (user_id, match_id, loop, innings, over_no, bucket, points)
+       SELECT $1, 'demo', 1, 1, * FROM (VALUES (0, 'low', 10), (1, 'mid', 3), (2, 'high', NULL), (3, '0-5', 0)) AS old`,
+      [fan.id]
+    );
+    await setup(pool);
+    await setup(pool); // every deploy runs it again
+    const { rows } = await pool.query('SELECT bucket, points FROM predictions WHERE user_id = $1 ORDER BY over_no', [fan.id]);
+    assert.deepEqual(rows.map((r) => [r.bucket, r.points]), [['0-5', 10], ['6-10', 3], ['11+', null], ['0-5', 0]]);
+    await assert.rejects(pool.query("UPDATE predictions SET bucket = 'low' WHERE user_id = $1", [fan.id]), /predictions_bucket_check/);
   });
 });

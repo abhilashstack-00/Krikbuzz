@@ -3,9 +3,9 @@
 
 // Lowest first. Two that are next to each other here are "one off" from each other.
 export const BUCKETS = [
-  { id: 'low', label: '0-5', max: 5 },
-  { id: 'mid', label: '6-10', max: 10 },
-  { id: 'high', label: '11+', max: Infinity },
+  { id: '0-5', max: 5 },
+  { id: '6-10', max: 10 },
+  { id: '11+', max: Infinity },
 ];
 
 export const POINTS = { right: 10, oneOff: 3 };

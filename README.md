@@ -55,23 +55,23 @@ The API, prediction, chat, ask and live feed tests use a second, throwaway datab
 
 ## API
 
-Everything is JSON under `/api`. To call a route that needs a login, send the token you got from register or login as `Authorization: Bearer <token>`.
+Everything is JSON under `/api`. To call a route that needs a login, send the token you got from signup or login as `Authorization: Bearer <token>`.
 
 | Route | Who can call it | What it does |
 |---|---|---|
-| `GET /api/health` | anyone | Whether the database is up, whether this server is bowling, and seconds since the last ball |
+| `GET /api/health` | anyone | `status` is `ok` while the server can reach its database. Also says whether this server is bowling, and how many seconds ago the last ball was |
 | `GET /api/matches` | anyone | Each match with its teams, loop, live score and the next over you can predict |
 | `GET /api/matches/:id/scorecard` | anyone | The current loop's full scorecard, with player names |
 | `GET /api/matches/:id/chat` | anyone | The last 50 chat messages, oldest first |
 | `POST /api/matches/:id/chat` | logged in | Takes `{ text }` with 1 to 500 characters, sends it to everyone watching and returns the saved `{ message }` |
 | `POST /api/matches/:id/ask` | anyone | Takes `{ question }` with 1 to 200 characters and returns `{ answer, basedOn, score }` (see [how it works](ARCHITECTURE.md#ask-the-match)) |
-| `POST /api/auth/register` | anyone | Takes `{ email, password, name }`, makes a fan account and returns `{ token, user }` |
+| `POST /api/auth/signup` | anyone | Takes `{ email, password, name }`, makes a fan account and returns `{ token, user }` |
 | `POST /api/auth/login` | anyone | Takes `{ email, password }` and returns `{ token, user }` |
 | `GET /api/auth/me` | logged in | The logged-in user |
-| `POST /api/predictions` | logged in | Takes `{ matchId, innings, over, bucket }`, where `bucket` is `low`, `mid` or `high`, and returns the saved `{ prediction }` |
-| `GET /api/predictions?matchId=demo` | logged in | Your predictions in the current match with their points, newest first |
-| `GET /api/leaderboard` | anyone | `{ top, me }`: the 20 fans with the most points, and your own rank if you send a token |
-| `POST /api/admin/matches/:id/restart` | admins | Abandons the current loop. A new one starts on the next tick. |
+| `POST /api/matches/:id/predictions` | logged in | Takes `{ innings, over, bucket }`, where `bucket` is `0-5`, `6-10` or `11+`, and returns the saved `{ prediction }` |
+| `GET /api/matches/:id/predictions` | logged in | Your predictions in the current loop with their points, newest first |
+| `GET /api/matches/:id/leaderboard` | anyone | `{ leaderboard, me }`: the 20 fans with the most points, and your own rank if you send a token |
+| `POST /api/matches/:id/simulate` | admins | Starts the simulated match afresh: the current loop is abandoned, and a new one begins on the next tick |
 
 Errors come back as `{ "error": "..." }` with a status code: 400 for bad input, 401 when you're not logged in or the password is wrong, 403 when you're not an admin, 404 when there's no such thing, 409 when the email already has an account or the over you're predicting is locked or already predicted, 422 when a chat message or a new fan's name looks abusive, 503 when there's no AI to read a question, and 429 when it's too much: 10 wrong passwords in 15 minutes, 10 sign-ups in an hour or 10 questions in a minute from one IP address, or 5 chat messages in 10 seconds from one fan. Logging in correctly never counts, and neither does a sign-up form with a mistake in it.
 
@@ -100,7 +100,7 @@ The page gets every ball over a WebSocket on `/ws`. Watching needs no login. Eac
 | `ball` | as soon as a ball is saved | The ball, its `seq` and the score |
 | `commentary` | right behind each ball, and again after the over | The ball's `seq` and its plain line in `text`. The second time, the AI's sentence is in `ai`. It's a message of its own so that slow commentary can't hold up the score. |
 | `over_end`, `innings_end`, `match_end`, `loop_start` | when they happen | The over's runs, the innings total, the result, or the next toss |
-| `leaderboard` | after each full over | The 20 fans with the most points. Your own rank isn't in it, because everyone gets the same message. `GET /api/leaderboard` has that. |
+| `leaderboard` | after each full over | The 20 fans with the most points. Your own rank isn't in it, because everyone gets the same message. `GET /api/matches/:id/leaderboard` has that. |
 | `chat` | when a fan writes something | The message, with its `id`, the fan's name and the time. The fan who wrote it also gets it back from the API, so the page uses the `id` to show it once. |
 | `heartbeat` | every 10 s | Only the match id. It tells the page that the connection still works. |
 

@@ -13,7 +13,7 @@ export function RestartMatch({ matchId, account }) {
     setBusy(true);
     setError(null);
     try {
-      const { message } = await request(`/admin/matches/${matchId}/restart`, { method: 'POST', token: account.token });
+      const { message } = await request(`/matches/${matchId}/simulate`, { method: 'POST', token: account.token });
       setAnswer(message);
     } catch (err) {
       if (err.status === 401) account.logOut(); // the login has expired, and now the dialog asks for a new one

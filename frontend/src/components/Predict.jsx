@@ -7,8 +7,6 @@ import { sameOver } from '../fan/usePredictions.js';
 
 const RULES = `${POINTS.right} points if you're right, ${POINTS.oneOff} if you're close.`;
 
-const labelOf = (pick) => BUCKETS.find((b) => b.id === pick.bucket).label;
-
 // 1st, 2nd, 3rd, 4th. English has a rule for this that 11th and 12th don't follow, and the
 // browser knows it.
 const ordinals = new Intl.PluralRules('en', { type: 'ordinal' });
@@ -26,8 +24,8 @@ function question(match, open) {
 function news(pick, runs) {
   const over = `Over ${pick.over + 1}`;
   if (pick.status === 'void') return `${over} was cut short. It doesn't count.`;
-  if (pick.status === 'scored') return `${over} went for ${runs}. You said ${labelOf(pick)}.`;
-  return `${over}: you said ${labelOf(pick)}, ${runs} run${runs === 1 ? '' : 's'} so far.`;
+  if (pick.status === 'scored') return `${over} went for ${runs}. You said ${pick.bucket}.`;
+  return `${over}: you said ${pick.bucket}, ${runs} run${runs === 1 ? '' : 's'} so far.`;
 }
 
 // What it earned, on a plate of its own. An empty hook until the over has been scored.
@@ -47,7 +45,7 @@ export function Predict({ match, open, picks, standing, error, predict, loggedIn
       <h3>{question(match, open)}</h3>
       {open && <p className="locks">{open.locksIn === 1 ? 'Locks next ball' : `Locks in ${open.locksIn} balls`}</p>}
       <ul className="choices">
-        {BUCKETS.map(({ id, label }) => {
+        {BUCKETS.map(({ id }) => {
           const hangs = open && (!pick || pick.bucket === id);
           return (
             <li key={id}>
@@ -57,8 +55,8 @@ export function Predict({ match, open, picks, standing, error, predict, loggedIn
                 aria-pressed={pick?.bucket === id}
                 onClick={() => { if (!loggedIn) onLogIn(); else if (!pick) predict(id); }}
               >
-                {hangs ? <span key={`${match.loop}/${open.innings}/${open.over}`} className="plate">{label}</span> : <span className="hook" />}
-                <span className="sr-only">{hangs ? ' runs' : `${label} runs`}</span>
+                {hangs ? <span key={`${match.loop}/${open.innings}/${open.over}`} className="plate">{id}</span> : <span className="hook" />}
+                <span className="sr-only">{hangs ? ' runs' : `${id} runs`}</span>
               </button>
             </li>
           );

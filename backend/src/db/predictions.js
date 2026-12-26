@@ -15,23 +15,24 @@ async function scoreOver(client, matchId, { loop, innings, over, runs }) {
   );
 }
 
-// Everyone who has had an over scored. People level on points share a rank, and the totals
-// are added up from the predictions each time, like the scorecard.
+// Everyone who has had an over scored in this match, all its loops together. People level on points
+// share a rank, and the totals are added up from the predictions each time, like the scorecard.
 const STANDINGS = `
   SELECT user_id, sum(points)::int AS points, rank() OVER (ORDER BY sum(points) DESC)::int AS rank
-    FROM predictions WHERE points IS NOT NULL GROUP BY user_id`;
+    FROM predictions WHERE match_id = $1 AND points IS NOT NULL GROUP BY user_id`;
 
-async function topFans(pool) {
+async function topFans(pool, matchId) {
   const { rows } = await pool.query(
     `SELECT s.rank, s.points, u.id, u.name FROM (${STANDINGS}) s JOIN users u ON u.id = s.user_id
-      ORDER BY s.rank, u.id LIMIT 20`
+      ORDER BY s.rank, u.id LIMIT 20`,
+    [matchId]
   );
   return rows.map((r) => ({ rank: r.rank, userId: Number(r.id), name: r.name, points: r.points }));
 }
 
 // One fan's rank and points, or null until they've had an over scored.
-async function standingOf(pool, userId) {
-  const { rows: [standing] } = await pool.query(`SELECT rank, points FROM (${STANDINGS}) s WHERE user_id = $1`, [userId]);
+async function standingOf(pool, matchId, userId) {
+  const { rows: [standing] } = await pool.query(`SELECT rank, points FROM (${STANDINGS}) s WHERE user_id = $2`, [matchId, userId]);
   return standing ?? null;
 }
 

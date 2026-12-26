@@ -1,4 +1,4 @@
--- Krikbuzz Live schema. Safe to run again: every statement is IF NOT EXISTS.
+-- Krikbuzz Live schema. Safe to run again at any time.
 --
 -- Numbering used everywhere:
 --   seq     per match, 1, 2, 3 ... and never reset, not even when the demo loops.
@@ -100,13 +100,20 @@ CREATE TABLE IF NOT EXISTS predictions (
   loop       INT NOT NULL,
   innings    SMALLINT NOT NULL CHECK (innings IN (1, 2)),
   over_no    SMALLINT NOT NULL CHECK (over_no >= 0),
-  bucket     TEXT NOT NULL CHECK (bucket IN ('low', 'mid', 'high')),
+  bucket     TEXT NOT NULL CHECK (bucket IN ('0-5', '6-10', '11+')),
   points     SMALLINT, -- NULL until the over is scored, and for good if the innings ends before it's finished
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (user_id, match_id, loop, innings, over_no)
 );
 CREATE INDEX IF NOT EXISTS predictions_unscored ON predictions (match_id, loop, innings, over_no) WHERE points IS NULL;
 CREATE INDEX IF NOT EXISTS predictions_by_user ON predictions (user_id) WHERE points IS NOT NULL;
+
+-- The first databases called the buckets low, mid and high. This renames them, and changes nothing
+-- in a newer one.
+ALTER TABLE predictions DROP CONSTRAINT IF EXISTS predictions_bucket_check;
+UPDATE predictions SET bucket = CASE bucket WHEN 'low' THEN '0-5' WHEN 'mid' THEN '6-10' ELSE '11+' END
+ WHERE bucket IN ('low', 'mid', 'high');
+ALTER TABLE predictions ADD CONSTRAINT predictions_bucket_check CHECK (bucket IN ('0-5', '6-10', '11+'));
 
 CREATE TABLE IF NOT EXISTS chat_messages (
   id         BIGSERIAL PRIMARY KEY,

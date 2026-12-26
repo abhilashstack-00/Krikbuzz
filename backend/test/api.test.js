@@ -36,7 +36,7 @@ describe('HTTP API', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () => 
     runner = new MatchRunner({ pool, ctx: loadContext(), rng: mulberry32(7), keepLoops: 2 });
     await runner.restartFromDatabase('Abandoned: test run');
     for (let i = 0; i < 15; i += 1) await runner.bowlOne();
-    api = await serve(createApp({ pool, runner, jwtSecret: JWT_SECRET, rateLimits: { login: { max: 100 }, register: { max: 100 } } }));
+    api = await serve(createApp({ pool, runner, jwtSecret: JWT_SECRET, rateLimits: { login: { max: 100 }, signup: { max: 100 } } }));
   });
 
   after(async () => {
@@ -45,9 +45,10 @@ describe('HTTP API', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () => 
     await pool?.end();
   });
 
-  test('health reports the database and the last ball', async () => {
+  test('health says ok, and reports the database and the last ball', async () => {
     const r = await call('GET', '/api/health');
     assert.equal(r.status, 200);
+    assert.equal(r.json.status, 'ok');
     assert.equal(r.json.database, 'up');
     assert.ok(r.json.lastBallAt);
   });
@@ -97,11 +98,13 @@ describe('HTTP API', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () => 
   });
 
   test('an unknown match is a 404', async () => {
-    assert.equal((await call('GET', '/api/matches/no-such-match/scorecard')).status, 404);
+    for (const path of ['scorecard', 'leaderboard', 'chat']) {
+      assert.equal((await call('GET', `/api/matches/no-such-match/${path}`)).status, 404, path);
+    }
   });
 
-  test('register makes a fan account, whatever role the request asks for', async () => {
-    const r = await call('POST', '/api/auth/register', {
+  test('signing up makes a fan account, whatever role the request asks for', async () => {
+    const r = await call('POST', '/api/auth/signup', {
       body: { email: ' New.Fan@API-Test.local ', password: 'long enough', name: 'New Fan', role: 'admin' },
     });
     assert.equal(r.status, 201);
@@ -111,22 +114,22 @@ describe('HTTP API', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () => 
     assert.ok(r.json.token);
   });
 
-  test('an email can only register once', async () => {
+  test('an email can only sign up once', async () => {
     const body = { email: 'twice@api-test.local', password: 'long enough', name: 'Twice' };
-    assert.equal((await call('POST', '/api/auth/register', { body })).status, 201);
-    assert.equal((await call('POST', '/api/auth/register', { body: { ...body, email: 'TWICE@api-test.local' } })).status, 409);
+    assert.equal((await call('POST', '/api/auth/signup', { body })).status, 201);
+    assert.equal((await call('POST', '/api/auth/signup', { body: { ...body, email: 'TWICE@api-test.local' } })).status, 409);
   });
 
-  test('register refuses an abusive name, because every fan sees it', async () => {
-    const signUp = async (name) => (await call('POST', '/api/auth/register', { body: { name, email: 'name@api-test.local', password: 'long enough' } })).status;
+  test('signing up refuses an abusive name, because every fan sees it', async () => {
+    const signUp = async (name) => (await call('POST', '/api/auth/signup', { body: { name, email: 'name@api-test.local', password: 'long enough' } })).status;
     assert.equal(await signUp('Bhosdike'), 422);
     assert.equal(await signUp('Bhuvan'), 201);
   });
 
-  test('register refuses a bad email, a short password and a missing name', async () => {
+  test('signing up refuses a bad email, a short password and a missing name', async () => {
     const good = { email: 'checks@api-test.local', password: 'long enough', name: 'Checks' };
     for (const bad of [{ email: 'not-an-email' }, { password: 'short' }, { name: '' }]) {
-      assert.equal((await call('POST', '/api/auth/register', { body: { ...good, ...bad } })).status, 400, JSON.stringify(bad));
+      assert.equal((await call('POST', '/api/auth/signup', { body: { ...good, ...bad } })).status, 400, JSON.stringify(bad));
     }
   });
 
@@ -153,8 +156,8 @@ describe('HTTP API', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () => 
   });
 
   test('the role comes from the database on every request, not from the token', async () => {
-    const { json } = await call('POST', '/api/auth/register', { body: { email: 'promoted@api-test.local', password: 'long enough', name: 'Promoted' } });
-    assert.equal((await call('POST', '/api/admin/matches/demo/restart', { token: json.token })).status, 403);
+    const { json } = await call('POST', '/api/auth/signup', { body: { email: 'promoted@api-test.local', password: 'long enough', name: 'Promoted' } });
+    assert.equal((await call('POST', '/api/matches/demo/simulate', { token: json.token })).status, 403);
     await pool.query("UPDATE users SET role = 'admin' WHERE email = 'promoted@api-test.local'");
     assert.equal((await call('GET', '/api/auth/me', { token: json.token })).json.user.role, 'admin', 'same token, new role');
   });
@@ -193,9 +196,9 @@ describe('HTTP API', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () => 
   });
 
   test('the sign-up limit counts accounts, not mistakes in the form', async () => {
-    const strict = await serve(createApp({ pool, runner, jwtSecret: JWT_SECRET, rateLimits: { register: { max: 1 } } }));
+    const strict = await serve(createApp({ pool, runner, jwtSecret: JWT_SECRET, rateLimits: { signup: { max: 1 } } }));
     try {
-      const signUp = async (email) => (await strict.call('POST', '/api/auth/register', {
+      const signUp = async (email) => (await strict.call('POST', '/api/auth/signup', {
         body: { email, password: 'long enough', name: 'Limits' },
       })).status;
       assert.equal(await signUp('typo'), 400);
@@ -221,7 +224,7 @@ describe('HTTP API', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () => 
 
   // The last three move the demo on to a new loop.
   test('only an admin can restart the demo, and the next tick starts a new loop', async () => {
-    const path = '/api/admin/matches/demo/restart';
+    const path = '/api/matches/demo/simulate';
     assert.equal((await call('POST', path)).status, 401);
     assert.equal((await call('POST', path, { token: await login(fan) })).status, 403);
     const loop = runner.snapshot().loop;

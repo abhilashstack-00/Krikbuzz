@@ -72,7 +72,7 @@ function createLiveFeed({ server, pool, runner, chat, commentary, heartbeatMs = 
     const match = await loadMatch(pool, matchId);
     const latestSeq = Number(match.m.last_seq);
     const missed = lastSeq === null ? null : await missedBalls(lastSeq, latestSeq);
-    const leaderboard = await topFans(pool);
+    const leaderboard = await topFans(pool, matchId);
     const messages = await latestMessages(pool, matchId);
     client.socket.send(JSON.stringify({
       type: missed ? 'replay' : 'snapshot',
@@ -141,7 +141,7 @@ function createLiveFeed({ server, pool, runner, chat, commentary, heartbeatMs = 
   runner.on('over_end', async ({ seq, complete }) => {
     if (!complete) return; // nobody gets points for an over the innings cut short
     try {
-      broadcast('leaderboard', { matchId, seq, top: await topFans(pool) });
+      broadcast('leaderboard', { matchId, seq, leaderboard: await topFans(pool, matchId) });
     } catch (err) {
       // Nothing waits for this listener, so an error that got out would stop the server. The next
       // over sends the whole leaderboard again.

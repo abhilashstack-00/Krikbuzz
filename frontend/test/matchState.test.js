@@ -43,7 +43,7 @@ test('a new match clears the last one, but not the leaderboard or the chat', () 
 test('the leaderboard changes when an over is scored, and after a break', () => {
   const newer = [{ rank: 1, userId: 7, name: 'Priya', points: 40 }];
   assert.equal(play(start).leaderboard, top);
-  assert.equal(play(start, { type: 'leaderboard', seq: 11, top: newer }).leaderboard, newer);
+  assert.equal(play(start, { type: 'leaderboard', seq: 11, leaderboard: newer }).leaderboard, newer);
   assert.equal(play(start, { type: 'replay', seq: 12, match: facts(4), balls: [ball(12)], leaderboard: newer, chat: [] }).leaderboard, newer);
 });
 

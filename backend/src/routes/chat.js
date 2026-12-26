@@ -9,6 +9,7 @@ const { latestMessages, saveMessage } = require('../db/chat');
 const { HttpError } = require('../http/errors');
 const { rateLimit } = require('../http/rateLimit');
 const { readText } = require('../http/readText');
+const { requireMatch } = require('../http/requireMatch');
 
 const MAX_LENGTH = 500;
 
@@ -25,11 +26,7 @@ function chatRoutes({ pool, auth, chat, isAbusive, rateLimits }) {
     ...rateLimits.chat,
   });
 
-  router.use(async (req, res, next) => {
-    const { rowCount } = await pool.query('SELECT 1 FROM matches WHERE id = $1', [req.params.id]);
-    if (rowCount === 0) throw new HttpError(404, 'No match with that id');
-    next();
-  });
+  router.use(requireMatch(pool));
 
   router.get('/', async (req, res) => {
     res.json({ messages: await latestMessages(pool, req.params.id) });

@@ -14,7 +14,7 @@ const { chatRoutes } = require('./routes/chat');
 const { matchRoutes } = require('./routes/matches');
 const { predictionRoutes } = require('./routes/predictions');
 const { leaderboardRoutes } = require('./routes/leaderboard');
-const { adminRoutes } = require('./routes/admin');
+const { simulateRoutes } = require('./routes/simulate');
 
 // `chat` announces each new chat message, and isAbusive(text) decides which ones are refused.
 // answerQuestion comes from ask/answerer.js, and is null on a server without an AI.
@@ -40,10 +40,10 @@ function createApp({
       lastBallAt = rows[0].last_ball_at;
     } catch (err) {
       console.error('[api] health check could not reach the database:', err.message);
-      return res.status(503).json({ ok: false, database: 'down' });
+      return res.status(503).json({ status: 'down', database: 'down' });
     }
     res.json({
-      ok: true,
+      status: 'ok',
       database: 'up',
       // 'waiting' means another server holds the match and this one is ready to take over.
       simulator: runner?.snapshot() ? 'running' : runner?.running ? 'waiting' : 'off',
@@ -57,9 +57,9 @@ function createApp({
   app.use('/api/matches', matchRoutes({ pool }));
   app.use('/api/matches/:id/chat', chatRoutes({ pool, auth, chat, isAbusive, rateLimits }));
   app.use('/api/matches/:id/ask', askRoutes({ answerQuestion, rateLimits }));
-  app.use('/api/predictions', predictionRoutes({ pool, auth }));
-  app.use('/api/leaderboard', leaderboardRoutes({ pool, auth }));
-  app.use('/api/admin', adminRoutes({ runner, auth }));
+  app.use('/api/matches/:id/predictions', predictionRoutes({ pool, auth }));
+  app.use('/api/matches/:id/leaderboard', leaderboardRoutes({ pool, auth }));
+  app.use('/api/matches/:id/simulate', simulateRoutes({ runner, auth }));
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
   if (siteDir) {
     // The build puts a hash of each file's content in its name, so a browser can keep anything

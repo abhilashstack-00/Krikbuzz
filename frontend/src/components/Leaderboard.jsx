@@ -1,6 +1,6 @@
 // The 20 fans with the most points, and the logged-in fan's own picks in this match.
 
-import { BUCKETS, POINTS } from '../../../backend/src/cricket/predictions.mjs';
+import { POINTS } from '../../../backend/src/cricket/predictions.mjs';
 import { ballsIn, runsOff } from '../live/matchView.js';
 
 const RESULT = { waiting: 'waiting', void: "doesn't count" };
@@ -38,7 +38,7 @@ export function Leaderboard({ match, view, user, picks, standing }) {
               {picks.map((pick) => (
                 <tr key={`${pick.innings}/${pick.over}`}>
                   <th scope="row">{battingIn(pick.innings).short} {pick.over + 1}</th>
-                  <td>{BUCKETS.find((b) => b.id === pick.bucket).label}</td>
+                  <td>{pick.bucket}</td>
                   <td>{runsOff(ballsIn(match, pick))}</td>
                   <td>{pick.points ?? RESULT[pick.status]}</td>
                 </tr>

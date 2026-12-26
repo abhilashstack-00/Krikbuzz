@@ -39,7 +39,7 @@ if (args.includes('--stats')) {
   const rng = mulberry32(seed);
   const n = 500;
   let innings = 0, totalRuns = 0, totalWkts = 0, allOuts = 0, ties = 0, chaseWins = 0, deliveries = 0;
-  const buckets = Object.fromEntries(BUCKETS.map((b) => [b.label, 0]));
+  const buckets = Object.fromEntries(BUCKETS.map((b) => [b.id, 0]));
   for (let i = 0; i < n; i++) {
     const { state, balls, overs } = playMatch(rng, i + 1);
     deliveries += balls.length;
@@ -48,7 +48,7 @@ if (args.includes('--stats')) {
     if (card[0].wickets === 10) allOuts += 1;
     if (state.result.by === 'tie') ties += 1;
     if (state.result.by === 'wickets') chaseWins += 1;
-    for (const r of overs) buckets[bucketFor(r).label] += 1;
+    for (const r of overs) buckets[bucketFor(r).id] += 1;
   }
   const totalOvers = Object.values(buckets).reduce((a, b) => a + b, 0);
   console.log(`${n} matches, seed ${seed}`);

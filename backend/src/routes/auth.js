@@ -1,6 +1,6 @@
-// POST /api/auth/register   { email, password, name } -> 201 { token, user }
-// POST /api/auth/login      { email, password }       -> 200 { token, user }
-// GET  /api/auth/me         the logged-in user
+// POST /api/auth/signup   { email, password, name } -> 201 { token, user }
+// POST /api/auth/login    { email, password }       -> 200 { token, user }
+// GET  /api/auth/me       the logged-in user
 
 const express = require('express');
 // Not bcryptjs: that one runs on the same thread as everything else, and 20 people logging in at
@@ -22,9 +22,9 @@ function authRoutes({ pool, auth, rateLimits }) {
   const router = express.Router();
   // 10 wrong passwords per 15 minutes and 10 sign-ups per hour, per IP address.
   const loginLimit = rateLimit({ windowMs: 15 * 60_000, max: 10, counts: [401], ...rateLimits.login });
-  const registerLimit = rateLimit({ windowMs: 60 * 60_000, max: 10, counts: [201, 409], ...rateLimits.register });
+  const signupLimit = rateLimit({ windowMs: 60 * 60_000, max: 10, counts: [201, 409], ...rateLimits.signup });
 
-  router.post('/register', registerLimit, async (req, res) => {
+  router.post('/signup', signupLimit, async (req, res) => {
     const email = text(req.body?.email).toLowerCase();
     const name = text(req.body?.name);
     const password = typeof req.body?.password === 'string' ? req.body.password : '';

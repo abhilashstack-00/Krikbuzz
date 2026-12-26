@@ -225,7 +225,7 @@ describe('Live feed', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () =>
     await pool.query('DELETE FROM predictions');
     const { rows: [fan] } = await pool.query(
       `INSERT INTO predictions (user_id, match_id, loop, innings, over_no, bucket)
-       SELECT id, 'demo', $1, 1, 0, 'mid' FROM users WHERE role = 'fan' LIMIT 1
+       SELECT id, 'demo', $1, 1, 0, '6-10' FROM users WHERE role = 'fan' LIMIT 1
        RETURNING user_id AS id, (SELECT name FROM users WHERE id = user_id) AS name`,
       [runner.snapshot().loop]
     );
@@ -235,8 +235,8 @@ describe('Live feed', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () =>
     const { runs } = await finishOver();
     const news = () => messages.filter((m) => m.type === 'leaderboard');
     await waitFor(() => news().length > 0, 'the new leaderboard');
-    const top = [{ rank: 1, userId: Number(fan.id), name: fan.name, points: pointsFor('mid', runs) }];
-    assert.deepEqual(news().map((m) => m.top), [top]);
+    const top = [{ rank: 1, userId: Number(fan.id), name: fan.name, points: pointsFor('6-10', runs) }];
+    assert.deepEqual(news().map((m) => m.leaderboard), [top]);
     const late = await watch();
     assert.deepEqual(late.messages[0].leaderboard, top);
     socket.close();

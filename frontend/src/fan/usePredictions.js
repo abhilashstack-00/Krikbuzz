@@ -30,8 +30,8 @@ export function usePredictions({ match, view, account }) {
     const number = lastRequest.current;
     try {
       const [{ predictions }, { me }] = await Promise.all([
-        request(`/predictions?matchId=${id}`, { token }),
-        request('/leaderboard', { token }),
+        request(`/matches/${id}/predictions`, { token }),
+        request(`/matches/${id}/leaderboard`, { token }),
       ]);
       // An old request can be answered after a newer one.
       if (number === lastRequest.current) setSaved({ token, loop, picks: predictions, standing: me });
@@ -54,7 +54,7 @@ export function usePredictions({ match, view, account }) {
     startTransition(async () => {
       showPick({ innings, over, bucket, points: null, status: 'waiting' });
       try {
-        await request('/predictions', { method: 'POST', token, body: { matchId: match.id, innings, over, bucket } });
+        await request(`/matches/${match.id}/predictions`, { method: 'POST', token, body: { innings, over, bucket } });
       } catch (err) {
         setError(err.message);
       }
