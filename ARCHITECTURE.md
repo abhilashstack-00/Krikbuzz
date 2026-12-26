@@ -118,6 +118,7 @@ Saved files bring a danger of their own: fans could be stuck with an old version
 | `teams`, `players` | one of the two made-up teams, or one of their 22 players |
 | `matches` | the demo match, with its current loop and its last `seq` |
 | `match_loops` | one run of the demo: its toss and its result |
+| `innings_summaries` | an innings that has ended: its three highlights and the AI's text |
 | `balls` | one ball, with its `seq`, who bowled it to whom, and how it happened |
 | `predictions` | one fan's guess for one over |
 | `chat_messages` | one message |
@@ -158,6 +159,8 @@ The simulator doesn't stop at the runs and the wickets. From [a list](backend/se
 After the over, the AI turns the second line into commentary: "Too much width, and it's cut away past point." It gets the data of those balls and nothing else, and it may not add anything to it.
 
 [commentator.js](backend/src/commentary/commentator.js) asks about a whole over in one request, because one for every ball would be up to 28,800 a day. It also stops when nobody is looking: the page tells the server when its tab goes to the background. That way the free requests last for about five hours of watching a day.
+
+When an innings ends, [summarizer.js](backend/src/commentary/summarizer.js) asks once more. The AI gets a numbered list of facts and only picks three of them, so it can't get a highlight wrong. It also writes a sentence or two of its own, and those are left out if they have a number or a name that isn't in the facts.
 
 The answer has to have one sentence for every ball. Before one goes out, the server checks it. A sentence with a number or a player's name in it is left out, because the AI could get those wrong. So is one with a place, a kind of ball or an event that the ball's own line doesn't have. In the trials, for example, the AI sent a ball to long-on that had gone to long-off. About 3 sentences in 100 were left out, and for those balls fans keep the simulator's line.
 

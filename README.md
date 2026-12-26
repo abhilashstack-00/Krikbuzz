@@ -30,7 +30,7 @@ Both come from [backend/seed/users.json](backend/seed/users.json).
 | Asking about the match and getting an answer in the same language. An AI words it, but the numbers come from the database | done |
 | A page made for phones, that also works with a keyboard or a screen reader | done |
 | A scorecard that works offline. Once the page has been open on a phone, it opens there [without a connection](#without-a-connection) too | done |
-| A summary from an AI after each innings | not built |
+| A summary after each innings: an AI picks three highlights from the facts and says in a sentence or two how it went | done |
 | Several servers that share the crowd | not built, but ARCHITECTURE.md says [how it would work](ARCHITECTURE.md#what-breaks-first-at-100000-fans) |
 | Push notifications, questions by voice | not built |
 
@@ -118,6 +118,7 @@ The page gets every ball over a WebSocket on `/ws?matchId=demo`. Watching needs 
 | `ball` | for each ball they missed, oldest first, and then for each new one as soon as it's saved | The ball and its `seq`. A new one also has the score, and a missed one its commentary |
 | `commentary` | right behind each new ball, and again after the over | The ball's `seq` and what happened in `text`. The second time, the AI's sentence is in `ai`. It's a message of its own so that slow commentary can't hold up the score. |
 | `over_end`, `innings_end`, `match_end`, `loop_start` | when they happen | The over's runs, the innings total, the result, or the next toss |
+| `innings_summary` | a few seconds after `innings_end`, if somebody is watching | Three `highlights`, and the AI's `text`, which is null when it had no answer that could be used |
 | `leaderboard` | after each full over | The 20 fans with the most points. Your own rank isn't in it, because everyone gets the same message. `GET /api/matches/:id/leaderboard` has that. |
 | `chat` | when a fan writes something | The message, with its `id`, the fan's name and the time. The fan who wrote it also gets it back from the API, so the page uses the `id` to show it once. |
 | `heartbeat` | every 10 s | Only the match id. It tells the page that the connection still works. |
@@ -161,4 +162,4 @@ I built Krikbuzz Live with Claude Code, an AI that works in my project folder. I
 - 23 Dec: the live feed, the match screen, predictions, the leaderboard and the chat
 - 24 Dec: the AI commentary
 - 25 Dec: asking the match, the scorecard, the load test and ARCHITECTURE.md
-- 26 Dec: comparing everything with the brief, the contract tests, commentary that keeps to the ball data, and a scorecard that works offline
+- 26 Dec: comparing everything with the brief, the contract tests, commentary that keeps to the ball data, a scorecard that works offline, and the innings summary
