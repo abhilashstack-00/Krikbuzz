@@ -183,6 +183,20 @@ If the AI hasn't answered after 3 seconds, the message goes through and the AI g
 | Two servers run at once, during a deploy | Only the one that holds a lock in Postgres may bowl, and it saves the balls on the connection that has the lock. If it loses that, it can't save another ball. The other server waits until the lock is free | The same as a restart |
 | Someone sends the live feed something broken or far too big | It hangs up on them | Nothing |
 
+## Trade-offs
+
+| I chose | Because | The price |
+|---|---|---|
+| One Node program for everything | It's one thing to deploy, and its parts can talk to each other directly | It all shares one thread, and I can't just start a second one beside it |
+| Working out the score from the balls every time | There's only one version of it, so two screens can't disagree | The server reads the whole match again for everyone who arrives |
+| Keeping the state of the match in memory | Saving a ball is one short transaction | A restart ends the match that's on |
+| Only Postgres, without Redis | It's one thing less to run and to pay for | The limits are counted in memory, so a restart sets them back to zero |
+| Asking the AI about a whole over instead of each ball | The free requests last for about five hours a day instead of less than one | Its sentence comes up to 20 seconds after the ball |
+| Letting a chat message through when the AI doesn't answer | The chat never stands still | While Google is down, abuse without a rude word gets through |
+| Refusing a question when the scorecard doesn't have the answer | Nobody gets a number that an AI made up | Some fair questions are refused as well |
+| Keeping the balls of only three matches | The table stays small, and catching up stays quick | After more than about 25 minutes away, some of the missed balls are gone |
+| Login tokens that work for 7 days | The server doesn't need a list of who's logged in | It can't take back a single token, so a stolen one works until it runs out |
+
 ## What breaks first at 100,000 fans
 
 One server can't carry that many. To find out where it gives way, I let a simulated crowd loose on it, on a laptop with 4 cores. 500 people were no trouble: when they all arrived together, they had the match within 2.5 seconds, and after that every ball within 0.1 seconds. Beyond that, the weakest spot comes first:

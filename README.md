@@ -4,18 +4,34 @@ A mobile-first live cricket match centre: a simulated match bowls one ball every
 
 Live link: https://krikbuzz-production-cad50ff7.up.railway.app
 
-You can watch and ask questions without a login. To predict and chat, sign up on the site with any email address (it never sends any mail), or use the demo fan from [backend/seed/users.json](backend/seed/users.json). The demo admin is in there too.
-
 [ARCHITECTURE.md](ARCHITECTURE.md) explains how it works inside.
 
-The site:
+## Test logins
 
-- shows the live score, ball by ball, and the full scorecard. A phone that loses its signal catches up on the balls it missed.
-- lets fans predict the next over for points, with a leaderboard.
-- has a chat, where a word filter and an AI keep abuse out.
-- adds commentary: a plain line for every ball, and after the over a sentence from an AI on how it happened.
-- answers questions about the match, in the language they're asked in. An AI words the answers, but the numbers come from the database.
-- lets an admin restart the match for everyone: log in, then tap your name at the top right.
+| | Email | Password |
+|---|---|---|
+| Fan | `fan@krikbuzz.test` | `fan-demo-2026` |
+| Admin | `admin@krikbuzz.test` | `admin-demo-2026` |
+
+You can watch and ask questions without a login. To predict and chat, use the fan or sign up with any email address, because the site never sends any mail. The admin can also restart the match for everyone: log in, then tap your name at the top right.
+
+Both come from [backend/seed/users.json](backend/seed/users.json).
+
+## Feature status
+
+| Feature | Status |
+|---|---|
+| Signing up and logging in, with the fan and admin roles checked on the server | done |
+| The live score with wickets, overs and the run rate, and the full scorecard, all worked out from the saved balls | done |
+| Every ball to everyone who's watching. A phone that loses its signal catches up on the balls it missed | done |
+| Predicting the next over for points, with a live leaderboard | done |
+| A chat where a word filter and an AI keep abuse out | done |
+| Commentary: a plain line for every ball, and after the over a sentence from an AI | done |
+| Asking about the match and getting an answer in the same language. An AI words it, but the numbers come from the database | done |
+| A page made for phones, that also works with a keyboard or a screen reader | done |
+| A summary from an AI after each innings | not built |
+| Several servers that share the crowd | not built, but ARCHITECTURE.md says [how it would work](ARCHITECTURE.md#what-breaks-first-at-100000-fans) |
+| Push notifications, a scorecard that works offline, questions by voice | not built |
 
 ## Run it locally
 
