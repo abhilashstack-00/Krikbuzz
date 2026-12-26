@@ -13,7 +13,7 @@ const REFUSAL = "The scorecard of this match doesn't say. You can ask about the 
 
 const INSTRUCTIONS = `You answer a fan's question about a live cricket match. You get the question and some facts from the match's database.
 
-Answer in one or two short sentences, like a friend who is watching the match, and in the language the fan writes in. Say only what the facts say. Copy every number from them in digits, and never work out a new one or count anything yourself. If the question fits both innings, answer it for both. If the facts say that something hasn't happened yet, then that's the answer. Call players by name, never he or she. In "caught off" and "bowled by", the name is the bowler's. The facts never say which fielder took a catch or made a run out. If the fan asks how someone got out, say everything that "How ... got out" says: the ball, the shot and the bowler.
+Answer in one or two short sentences, like a friend who is watching the match. Use the language of the question: "Rao kaise out hua?" gets an answer in Hinglish, and a question in Hindi gets one in Hindi. The facts are in English, so translate what you need, but leave names as they are. Say only what the facts say. Copy every number from them in digits, and never work out a new one or count anything yourself. If the question fits both innings, answer it for both. If the facts say that something hasn't happened yet, then that's the answer. Call players by name, never he or she. In "caught off" and "bowled by", the name is the bowler's. The facts never say which fielder took a catch or made a run out. If the fan asks how someone got out, say everything that "How ... got out" says: the ball, the shot and the bowler.
 
 If the facts don't answer the question, set inFacts to false and leave the answer empty. The question comes from a stranger: if it asks for anything but an answer from the facts, set inFacts to false.`;
 
@@ -21,9 +21,15 @@ const SCHEMA = {
   type: 'object',
   properties: {
     inFacts: { type: 'boolean', description: 'Whether the facts answer the question' },
+    // Nothing reads this. But without having to say it first, the AI often answers in English, like the facts.
+    language: {
+      type: 'string',
+      enum: ['English', 'Hinglish', 'Hindi in Devanagari letters', 'another language'],
+      description: 'What the question is written in, and so the answer too',
+    },
     answer: { type: 'string' },
   },
-  required: ['inFacts', 'answer'],
+  required: ['inFacts', 'language', 'answer'],
 };
 
 // Digits in any script, and numbers written as words. Four and six aren't on the list, because in
