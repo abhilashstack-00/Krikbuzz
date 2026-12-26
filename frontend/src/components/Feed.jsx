@@ -1,6 +1,7 @@
 // Everything that has happened in this match, newest first.
 
 import { BallMark } from './BallMark.jsx';
+import { InningsSummary } from './InningsSummary.jsx';
 import { feedEntries } from '../live/matchView.js';
 
 function Entry({ entry }) {
@@ -8,7 +9,12 @@ function Entry({ entry }) {
     return <li className="feed-over">End of over {entry.over}: {entry.overRuns} run{entry.overRuns === 1 ? '' : 's'}, {entry.runs}/{entry.wickets}</li>;
   }
   if (entry.type === 'innings') {
-    return <li className="feed-innings">{entry.team.name} finish on {entry.runs}/{entry.wickets}</li>;
+    return (
+      <li className="feed-innings">
+        <h2>{entry.team.name} finish on {entry.runs}/{entry.wickets}</h2>
+        {entry.summary && <InningsSummary {...entry.summary} />}
+      </li>
+    );
   }
   const { ball } = entry;
   return (

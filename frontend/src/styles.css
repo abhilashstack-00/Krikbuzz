@@ -382,7 +382,16 @@ button { cursor: pointer; }
   border-block: 1px solid var(--line);
   color: var(--ink-soft);
 }
-.feed-innings { color: var(--ink); font-size: 1.25rem; font-weight: 650; }
+.feed-innings { color: var(--ink); }
+.feed-innings h2 { font-size: 1.25rem; font-weight: 650; }
+.feed-innings + .feed-over { border-top: 0; } /* the innings already has a line there */
+
+.summary { margin-block: 0.4rem 0.25rem; max-width: 36rem; }
+.summary ul { margin: 0.6rem 0; padding-left: 1.1rem; list-style: square; }
+.summary li + li { margin-top: 0.35rem; }
+.summary li::marker { color: var(--board); }
+.summary-note { color: var(--ink-soft); }
+.innings .summary { margin-bottom: 1.25rem; }
 
 /* The chat and the questions: a box to write in, and below it what has been said, newest first */
 .talk { padding: 1rem var(--side) 3rem; max-width: 36rem; }

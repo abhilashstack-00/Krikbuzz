@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applyMessage } from '../src/live/matchState.js';
 
-const facts = (loop, more) => ({ id: 'demo', loop, battingFirst: 'ccy', result: null, ...more });
+const facts = (loop, more) => ({ id: 'demo', loop, battingFirst: 'ccy', result: null, inningsSummaries: [], ...more });
 const ball = (seq, loop = 4) => ({ type: 'ball', seq, loop });
 const play = (...messages) => messages.reduce(applyMessage, null);
 const seqs = (match) => match.balls.map((b) => b.seq);
@@ -40,11 +40,21 @@ test('a replay that runs into the next match keeps only the new balls', () => {
   assert.deepEqual(seqs(match), [13]);
 });
 
+const summary = (innings, text, loop = 4) => ({ type: 'innings_summary', loop, innings, text, highlights: ['One.', 'Two.', 'Three.'] });
+
 test('a new match clears the last one, but not the leaderboard or the chat', () => {
-  const match = play(start, { type: 'match_end', loop: 4, result: { text: 'Match tied' } }, nextToss);
+  const match = play(start, summary(1, 'It went well.'), { type: 'match_end', loop: 4, result: { text: 'Match tied' } }, nextToss);
   assert.deepEqual(match, {
-    id: 'demo', loop: 5, battingFirst: 'ccy', result: null, toss: { winner: 'hhk', decision: 'bowl' }, leaderboard: top, chat: [said(2), said(1)], balls: [],
+    id: 'demo', loop: 5, battingFirst: 'ccy', result: null, toss: { winner: 'hhk', decision: 'bowl' }, inningsSummaries: [],
+    leaderboard: top, chat: [said(2), said(1)], balls: [],
   });
+});
+
+test('there is one summary for each innings, and a late one stays out of the next match', () => {
+  const texts = (match) => match.inningsSummaries.map((s) => [s.innings, s.text]);
+  const both = play(start, summary(1, 'It went well.'), summary(1, 'It went well.'), summary(2, 'And then it was over.'));
+  assert.deepEqual(texts(both), [[1, 'It went well.'], [2, 'And then it was over.']]);
+  assert.deepEqual(texts(applyMessage(applyMessage(both, nextToss), summary(2, 'And then it was over.'))), []);
 });
 
 test('the leaderboard changes when an over is scored, and after a break', () => {

@@ -36,6 +36,13 @@ export function applyMessage(match, message) {
     case 'chat':
       return { ...match, chat: addToChat(match.chat, [message]) };
 
+    // It can come twice too, and an answer that took the AI long can be about the last match.
+    case 'innings_summary': {
+      if (message.loop !== match.loop) return match;
+      const others = match.inningsSummaries.filter((s) => s.innings !== message.innings);
+      return { ...match, inningsSummaries: [...others, message] };
+    }
+
     // These two can turn up just after a replay that already included them, so the page has to
     // check that they're news. Otherwise a late loop_start would wipe the new match's balls.
     case 'loop_start':
@@ -46,6 +53,7 @@ export function applyMessage(match, message) {
         toss: { winner: message.tossWinner, decision: message.tossDecision },
         battingFirst: message.battingFirst,
         result: null,
+        inningsSummaries: [],
         balls: [],
       };
 

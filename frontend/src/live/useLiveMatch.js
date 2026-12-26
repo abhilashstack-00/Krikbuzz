@@ -36,10 +36,10 @@ export function useLiveMatch() {
     };
   }, []);
 
-  // After every ball, and once more with the result.
+  // After every ball, and once more with the result and with each summary.
   useEffect(() => {
     if (isLive && match) saveMatch(match);
-  }, [isLive, match?.balls, match?.result]);
+  }, [isLive, match?.balls, match?.result, match?.inningsSummaries]);
 
   // Without a connection, the page goes on with what was saved last. It waits a little, unless the browser
   // knows that there's no signal, or the first try has failed and the screen is still empty.

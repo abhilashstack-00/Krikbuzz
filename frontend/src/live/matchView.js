@@ -49,7 +49,10 @@ export function matchView(match) {
   };
 }
 
-// The scorecard's innings, latest first, with the team, the run rate and who hasn't batted yet.
+// What the AI says about an innings, once it has ended.
+const summaryOf = (match, innings) => match.inningsSummaries.find((s) => s.innings === innings);
+
+// The scorecard's innings, latest first, with the team, the run rate, who hasn't batted yet and the summary.
 export function inningsCards(match, view) {
   return view.scorecard.map((card) => ({
     ...card,
@@ -57,10 +60,11 @@ export function inningsCards(match, view) {
     isOn: card.innings === view.innings && !match.result, // still going on
     runRate: perOver(card.runs, card.legalBalls),
     toBat: match.battingOrders[card.battingTeam].filter((id) => !card.batters.some((b) => b.id === id)),
+    summary: summaryOf(match, card.innings),
   })).reverse();
 }
 
-// The feed, newest first: every ball, with a summary after each full over and each innings.
+// The feed, newest first: every ball, with the score after each full over and each innings.
 export function feedEntries(match, view) {
   const entries = [];
   let innings;
@@ -78,9 +82,11 @@ export function feedEntries(match, view) {
       entries.push({ type: 'over', key: `over-${ball.seq}`, over: ball.over + 1, overRuns, runs, wickets });
       overRuns = 0;
     }
-    const next = match.balls[i + 1];
-    if (ball.innings === 1 && (next ? next.innings === 2 : view.innings === 2)) {
-      entries.push({ type: 'innings', key: `innings-${ball.seq}`, team: view.bowling, runs, wickets });
+    // After the first innings the view moves on to the chase, before that has had a ball.
+    const inningsNow = match.balls[i + 1]?.innings ?? view.innings;
+    if (inningsNow > ball.innings || (match.result && i === match.balls.length - 1)) {
+      const team = ball.battingTeam === view.batting.id ? view.batting : view.bowling;
+      entries.push({ type: 'innings', key: `innings-${ball.seq}`, team, runs, wickets, summary: summaryOf(match, ball.innings) });
     }
   }
   return entries.reverse();

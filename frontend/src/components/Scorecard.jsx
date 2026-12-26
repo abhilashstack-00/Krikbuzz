@@ -3,6 +3,7 @@
 
 import { howOut, MAX_WICKETS } from '../../../backend/src/cricket/scorecard.mjs';
 import { inningsCards } from '../live/matchView.js';
+import { InningsSummary } from './InningsSummary.jsx';
 
 // The short names every scorecard uses, and what a screen reader says instead.
 const BATTING = { R: 'Runs', B: 'Balls', '4s': 'Fours', '6s': 'Sixes', SR: 'Strike rate' };
@@ -113,6 +114,7 @@ export function Scorecard({ match, view }) {
             <h2>{card.team.name}</h2>
             <p>{card.innings === 1 ? 'Batting first' : `Chasing ${view.target}`}</p>
           </header>
+          {card.summary && <InningsSummary {...card.summary} />}
           <Batting card={card} players={players} />
           {card.toBat.length > 0 && <p>{card.isOn ? 'Still to bat' : 'Did not bat'}: {card.toBat.map((id) => players[id]).join(', ')}</p>}
           <div className="bowling">

@@ -15,7 +15,7 @@ function play(seedNumber, onBall) {
   let state = engine.newMatchState(ctx, random, 1);
   let match = {
     home: { id: ctx.home, name: 'Home' }, away: { id: ctx.away, name: 'Away' },
-    oversPerInnings: ctx.oversPerInnings, battingFirst: state.battingFirst, balls: [],
+    oversPerInnings: ctx.oversPerInnings, battingFirst: state.battingFirst, balls: [], inningsSummaries: [],
     battingOrders: Object.fromEntries(Object.values(ctx.teams).map((t) => [t.id, t.order.map((p) => p.id)])),
   };
   while (!state.finished) {
@@ -102,7 +102,7 @@ test('the over on offer is always the next one, and locks when the page says it 
   }
 });
 
-test('the feed has every ball, newest first, and sums up each full over and the first innings', () => {
+test('the feed has every ball, newest first, with the score after each full over and each innings', () => {
   for (let n = 1; n <= 20; n += 1) {
     const overs = [];
     const { match, state } = play(n, (_, __, { events }) => {
@@ -112,9 +112,22 @@ test('the feed has every ball, newest first, and sums up each full over and the 
     const of = (type) => entries.filter((e) => e.type === type);
     assert.deepEqual(of('ball').map((e) => e.ball.seq), match.balls.map((b) => b.seq).reverse());
     assert.deepEqual(of('over').map((e) => [e.over, e.overRuns]), overs, `match ${n}`);
-    assert.deepEqual(of('innings').map((e) => [e.runs, e.wickets]), [[state.firstInnings.runs, state.firstInnings.wickets]]);
+    const { firstInnings } = state;
+    assert.deepEqual(of('innings').map((e) => [e.team.id, e.runs, e.wickets]), [
+      [state.batting, state.runs, state.wickets], [firstInnings.team, firstInnings.runs, firstInnings.wickets],
+    ]);
+    assert.equal(entries[0].type, 'innings', 'the end of the match is on top');
     assert.equal(new Set(entries.map((e) => e.key)).size, entries.length, 'React needs every key to be different');
   }
+});
+
+test('the summary of an innings is at its end in the feed, and on its scorecard', () => {
+  const summary = (innings) => ({ innings, text: `Innings ${innings}.`, highlights: ['One.', 'Two.', 'Three.'] });
+  const match = { ...play(1, () => {}).match, inningsSummaries: [summary(1), summary(2)] };
+  const view = matchView(match);
+  const inFeed = feedEntries(match, view).filter((e) => e.type === 'innings');
+  assert.deepEqual(inFeed.map((e) => e.summary), [summary(2), summary(1)]);
+  assert.deepEqual(inningsCards(match, view).map((c) => c.summary), [summary(2), summary(1)]);
 });
 
 test('each kind of ball gets the mark a scorer would use', () => {
