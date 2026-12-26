@@ -24,12 +24,12 @@ class FakeSocket {
 globalThis.WebSocket = FakeSocket;
 
 beforeEach(() => {
-  mock.timers.enable({ apis: ['setTimeout'] });
+  mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   mock.method(Math, 'random', () => 1); // the longest of the possible waits
   sockets = [];
   messages = [];
   statuses = [];
-  page = connect({ url: 'ws://site/ws', onMessage: (m) => messages.push(m), onStatus: (s) => statuses.push(s) });
+  page = connect({ url: 'ws://site/ws?matchId=demo', onMessage: (m) => messages.push(m), onStatus: (s) => statuses.push(s) });
 });
 
 afterEach(() => {
@@ -40,21 +40,46 @@ afterEach(() => {
 
 const snapshot = (seq) => ({ type: 'snapshot', seq, balls: [] });
 const ball = (seq) => ({ type: 'ball', seq });
+const replay = (seq, missed) => ({ type: 'replay', seq, missed });
 
 test('asks for the whole match first, and only for what it missed after a break', () => {
-  assert.equal(sockets[0].url, 'ws://site/ws');
+  assert.equal(sockets[0].url, 'ws://site/ws?matchId=demo');
   sockets[0].says(snapshot(5));
   sockets[0].says(ball(6));
   sockets[0].drops();
   assert.deepEqual(statuses, ['live', 'reconnecting']);
 
   mock.timers.tick(500);
-  assert.equal(sockets[1].url, 'ws://site/ws?lastSeq=6');
-  sockets[1].says({ type: 'replay', seq: 9, balls: [] });
+  assert.equal(sockets[1].url, 'ws://site/ws?matchId=demo&since=6');
+  sockets[1].says(replay(6, 0));
   assert.deepEqual(statuses, ['live', 'reconnecting', 'live']);
-  sockets[1].drops();
+  assert.deepEqual(messages.at(-1), { ...replay(6, 0), balls: [] });
+});
+
+test('hands over the balls it missed all at once, when the last one is there', () => {
+  sockets[0].says(snapshot(5));
+  sockets[0].drops();
   mock.timers.tick(500);
-  assert.equal(sockets[2].url, 'ws://site/ws?lastSeq=9');
+  for (const message of [replay(8, 3), ball(6), ball(7)]) sockets[1].says(message);
+  assert.equal(messages.length, 1, 'nothing new yet');
+  assert.equal(statuses.at(-1), 'reconnecting');
+
+  sockets[1].drops(); // halfway through, so it has to ask for the same balls again
+  mock.timers.tick(1000);
+  assert.equal(sockets[2].url, 'ws://site/ws?matchId=demo&since=5');
+  for (const message of [replay(9, 4), ball(6), ball(7), ball(8), ball(9), ball(10)]) sockets[2].says(message);
+  assert.deepEqual(messages.slice(1), [{ ...replay(9, 4), balls: [ball(6), ball(7), ball(8), ball(9)] }, ball(10)]);
+  assert.equal(statuses.at(-1), 'live');
+});
+
+test('after five minutes away it asks for the whole match instead of every ball', () => {
+  sockets[0].says(snapshot(5));
+  while (Date.now() < 5 * 60_000) {
+    assert.ok(sockets.length === 1 || sockets.at(-1).url.endsWith('&since=5'));
+    sockets.at(-1).drops();
+    mock.timers.tick(5000);
+  }
+  assert.equal(sockets.at(-1).url, 'ws://site/ws?matchId=demo');
 });
 
 test('passes each ball on once', () => {
@@ -71,7 +96,7 @@ test('a missing ball makes it reconnect and ask for that one', () => {
   assert.deepEqual(messages.map((m) => m.seq), [5], 'ball 7 waits until ball 6 is there');
   assert.equal(statuses.at(-1), 'reconnecting');
   mock.timers.tick(500);
-  assert.equal(sockets[1].url, 'ws://site/ws?lastSeq=5');
+  assert.equal(sockets[1].url, 'ws://site/ws?matchId=demo&since=5');
 });
 
 test('waits longer after each failure, up to 5 s, and starts again from the shortest wait', () => {
@@ -100,7 +125,7 @@ test('gives up on a connection that has gone quiet', () => {
   assert.equal(statuses.at(-1), 'reconnecting');
   assert.ok(sockets[0].closed);
   mock.timers.tick(500);
-  assert.equal(sockets[1].url, 'ws://site/ws?lastSeq=5');
+  assert.equal(sockets[1].url, 'ws://site/ws?matchId=demo&since=5');
 
   sockets[0].says(ball(6)); // too late, this one was given up on
   assert.deepEqual(messages.map((m) => m.type), ['snapshot', 'heartbeat']);

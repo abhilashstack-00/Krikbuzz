@@ -11,7 +11,7 @@ export function useLiveMatch() {
 
   useEffect(() => {
     const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
-    const feed = connect({ url: `${scheme}://${location.host}/ws`, onMessage, onStatus });
+    const feed = connect({ url: `${scheme}://${location.host}/ws?matchId=demo`, onMessage, onStatus });
     feed.setVisibility(document.visibilityState);
     // The browser often knows about a lost or returning signal before the connection does.
     const onVisibility = () => {

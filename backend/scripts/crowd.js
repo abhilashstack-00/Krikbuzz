@@ -15,7 +15,7 @@ const option = (name, fallback) => (args.includes(name) ? Number(args[args.index
 const people = option('--people', 50);
 const seconds = option('--seconds', 60);
 const site = new URL(args.find((a) => a.startsWith('http')) ?? 'http://localhost:4000');
-const feed = new URL('/ws', site);
+const feed = new URL('/ws?matchId=demo', site);
 feed.protocol = site.protocol === 'https:' ? 'wss:' : 'ws:';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -38,22 +38,24 @@ async function main() {
   const clock = await compareClocks();
   const waits = []; // from connecting to having the match, in ms
   const delays = []; // from bowling a ball to having it
-  const fans = Array.from({ length: people }, () => ({ seqs: [], replayed: 0, snapshots: 0, socket: null }));
+  // missing: how many of the balls they missed are still to come
+  const fans = Array.from({ length: people }, () => ({ seqs: [], missing: 0, replayed: 0, snapshots: 0, socket: null }));
 
   function join(fan) {
     const last = fan.seqs.at(-1);
     const joinedAt = Date.now();
-    fan.socket = new WebSocket(last ? `${feed}?lastSeq=${last}` : feed);
+    fan.socket = new WebSocket(last ? `${feed}&since=${last}` : feed);
     fan.socket.on('error', (err) => { fan.error = err.message; });
     fan.socket.on('message', (data) => {
       const message = JSON.parse(data);
       if (message.type === 'snapshot' || message.type === 'replay') waits.push(Date.now() - joinedAt);
       if (message.type === 'ball') {
         fan.seqs.push(message.seq);
-        delays.push(Date.now() + clock.ahead - message.bowledAt);
+        if (fan.missing > 0) fan.missing -= 1;
+        else delays.push(Date.now() + clock.ahead - message.bowledAt);
       } else if (message.type === 'replay') {
-        fan.seqs.push(...message.balls.map((b) => b.seq));
-        fan.replayed += message.balls.length;
+        fan.missing = message.missed;
+        fan.replayed += message.missed;
       } else if (message.type === 'snapshot') {
         fan.seqs = [message.seq];
         fan.snapshots += 1;

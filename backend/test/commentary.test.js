@@ -204,23 +204,30 @@ describe('AI commentary', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, (
     assert.deepEqual(asked.map((r) => r.schema.properties.sentences.minItems), [balls.length]);
   });
 
-  test('someone who comes back ends up with the same commentary as someone who never left', async () => {
+  test('someone who comes back ends up with the same commentary as someone who never left', async (t) => {
+    const { connect } = await import('../../frontend/src/live/connection.js');
     const { applyMessage } = await import('../../frontend/src/live/matchState.js');
     const stayed = await watch();
-    const left = await watch();
+    let match = null;
+    const page = connect({
+      url: `ws://127.0.0.1:${server.address().port}/ws?matchId=demo`,
+      onMessage: (message) => { match = applyMessage(match, message); },
+      onStatus: () => {},
+    });
+    t.after(() => page.close()); // even when this test fails, because the page never gives up
+    await waitFor(() => match, 'the match');
     await runner.bowlOne();
     await runner.bowlOne();
-    await waitFor(() => left.filter((m) => m.type === 'commentary').length === 2, 'the first two balls');
-    const seen = [...left];
-    const { lastSeq } = runner.snapshot();
-    sockets.at(-1).terminate();
+    await waitFor(() => match.balls.filter((b) => b.commentary).length === 2, 'the first two balls');
+    page.lost();
     await bowlOver();
     await waitFor(() => written(stayed).length > 0 && written(stayed).at(-1).seq === runner.snapshot().lastSeq, 'the sentences');
 
-    const back = await watch(`?lastSeq=${lastSeq}`);
+    page.retryNow();
     const [fresh] = await watch();
-    await waitFor(() => written(back).length === 2, 'the sentences written in the meantime');
+    await waitFor(() => match.balls.filter((b) => b.ai).length === fresh.balls.length, 'the sentences written in the meantime');
     const commentary = ({ balls }) => balls.map((b) => [b.seq, b.commentary, b.ai]);
-    assert.deepEqual(commentary([...seen, ...back].reduce(applyMessage, null)), commentary(fresh));
+    assert.deepEqual(commentary(match), commentary(fresh));
+    page.close(); // before afterEach waits for everyone to leave
   });
 });

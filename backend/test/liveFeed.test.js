@@ -114,25 +114,29 @@ describe('Live feed', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () =>
     socket.close();
   });
 
-  test('someone who comes back gets exactly the balls they missed, once each', async () => {
+  test('someone who comes back gets every ball they missed, one by one, before the live ones', async () => {
     const away = await watch();
     const last = latestSeq();
     away.socket.terminate();
     await bowl(10);
 
-    const { socket, messages } = await watch(`?lastSeq=${last}`);
-    assert.equal(messages[0].type, 'replay');
-    assert.deepEqual(seqs(messages), range(last + 1, last + 10));
+    const { socket, messages } = await watch(`?matchId=demo&since=${last}`);
+    await waitFor(() => messages.length > 10, 'the missed balls');
+    assert.deepEqual([messages[0].type, messages[0].seq, messages[0].missed], ['replay', last + 10, 10]);
+    const missed = messages.slice(1, 11);
+    assert.deepEqual(missed.map((m) => [m.type, m.seq]), range(last + 1, last + 10).map((seq) => ['ball', seq]));
+    assert.ok(missed.every((ball) => ball.commentary));
     await bowl(1);
     await waitFor(() => seqs(messages).length > 10, 'the next live ball');
     assert.deepEqual(seqs(messages), range(last + 1, last + 11));
     socket.close();
   });
 
-  test('someone whose missed balls have partly been deleted gets the whole match instead', async () => {
-    const { socket, messages: [message] } = await watch(`?lastSeq=${firstSeq - 5}`);
-    assert.equal(message.type, 'snapshot');
-    assert.deepEqual(seqs([message]), range(firstSeq, latestSeq()));
+  test('someone whose missed balls have partly been deleted gets all the ones that are left', async () => {
+    const { socket, messages } = await watch(`?since=${firstSeq - 5}`);
+    await waitFor(() => seqs(messages).at(-1) === latestSeq(), 'the newest ball');
+    assert.deepEqual(seqs(messages), range(firstSeq, latestSeq()));
+    assert.equal(messages[0].missed, messages.length - 1);
     socket.close();
   });
 
@@ -152,11 +156,11 @@ describe('Live feed', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () =>
       },
     };
     const busy = await serve({ pool: busyPool });
-    for (const query of [`?lastSeq=${last}`, '']) {
+    for (const query of [`?since=${last}`, '']) {
       const { socket, messages } = await watch(query, { url: busy.url });
       await waitFor(() => seqs(messages).at(-1) === latestSeq(), 'the newest ball');
       const got = seqs(messages);
-      assert.ok(seqs(messages.slice(1)).length >= 5, 'some of them did land during the reads');
+      assert.ok(latestSeq() - messages[0].seq >= 5, 'some of them did land during the reads');
       assert.deepEqual(got, range(got[0], latestSeq()), query || 'a new visitor');
       if (query) assert.equal(got[0], last + 1);
       socket.close();
@@ -168,29 +172,33 @@ describe('Live feed', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () =>
     const last = latestSeq() - 5;
     const { loop } = runner.snapshot();
     await bowl(4); // starts the next loop
-    const { socket, messages: [replay] } = await watch(`?lastSeq=${last}`);
-    assert.equal(replay.type, 'replay');
-    assert.deepEqual(seqs([replay]), range(last + 1, last + 9));
-    assert.deepEqual([...new Set(replay.balls.map((b) => b.loop))], [loop, loop + 1]);
+    const { socket, messages } = await watch(`?since=${last}`);
+    await waitFor(() => messages.length > 9, 'the missed balls');
+    const [replay, ...missed] = messages;
+    assert.deepEqual(seqs(missed), range(last + 1, last + 9));
+    assert.deepEqual([...new Set(missed.map((b) => b.loop))], [loop, loop + 1]);
     assert.equal(replay.match.loop, loop + 1);
     socket.close();
   });
 
-  test('so does anyone away too long, or with a lastSeq that makes no sense', async () => {
-    await bowl(Math.max(0, 302 - (latestSeq() - firstSeq))); // enough that all 301 are still saved
+  test('a since that makes no sense gets the whole match, like a new visitor', async () => {
     const cases = {
-      'away for 301 balls': latestSeq() - 301,
       'a ball that hasn\'t been bowled yet': latestSeq() + 50,
       'not a number': 'abc',
       'a negative number': -1,
       'nothing after the =': '',
     };
-    for (const [name, lastSeq] of Object.entries(cases)) {
-      const { socket, messages: [message] } = await watch(`?lastSeq=${lastSeq}`);
+    for (const [name, since] of Object.entries(cases)) {
+      const { socket, messages: [message] } = await watch(`?since=${since}`);
       assert.equal(message.type, 'snapshot', name);
       assert.ok(message.balls.every((b) => b.loop === runner.snapshot().loop), name);
       socket.close();
     }
+  });
+
+  test('a match that does not exist is refused', async () => {
+    const socket = new WebSocket(`${main.url}?matchId=no-such-match`);
+    assert.equal((await once(socket, 'close'))[0], 1008);
   });
 
   test('50 people all get every ball in well under a second', async () => {
@@ -316,7 +324,7 @@ describe('Live feed', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () =>
     let match = null;
     let status;
     const page = connect({
-      url: `ws://127.0.0.1:${cable.port}/ws`,
+      url: `ws://127.0.0.1:${cable.port}/ws?matchId=demo`,
       onMessage: (message) => {
         if (message.type === 'snapshot' || message.type === 'replay') catchUps.push(message.type);
         match = applyMessage(match, message);

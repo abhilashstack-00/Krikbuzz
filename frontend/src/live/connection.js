@@ -8,12 +8,17 @@ const LONGEST_RETRY_MS = 5000;
 // The server says something at least every 10 s. After this much silence the line is dead,
 // even if the browser hasn't noticed.
 const SILENCE_MS = 25000;
+// After a break this long, the whole match is less to send than every ball that was missed.
+const LONG_BREAK_MS = 5 * 60_000;
 
-// onMessage gets each message from the server, with every ball once and in order.
+// onMessage gets each message from the server, with every ball once and in order. The balls that
+// were missed come one by one, but it gets them all together, in the `balls` of the 'replay'.
 // onStatus gets 'live' or 'reconnecting'.
 export function connect({ url, onMessage, onStatus }) {
   let socket;
   let lastSeq = null;
+  let heardAt; // when the last message came
+  let replay = null; // the balls that were missed, while they're still coming in
   let failures = 0; // tries in a row that haven't worked
   let live = false;
   let visibility = 'visible';
@@ -21,7 +26,9 @@ export function connect({ url, onMessage, onStatus }) {
   let silenceTimer;
 
   function open() {
-    socket = new WebSocket(lastSeq === null ? url : `${url}?lastSeq=${lastSeq}`);
+    replay = null;
+    const knowsTheMatch = lastSeq !== null && Date.now() - heardAt < LONG_BREAK_MS;
+    socket = new WebSocket(knowsTheMatch ? `${url}&since=${lastSeq}` : url);
     socket.onmessage = receive;
     socket.onclose = lost; // also called when a connection can't be made at all
     waitForSilence();
@@ -29,7 +36,16 @@ export function connect({ url, onMessage, onStatus }) {
 
   function receive({ data }) {
     waitForSilence();
-    const message = JSON.parse(data);
+    heardAt = Date.now();
+    let message = JSON.parse(data);
+    if (message.type === 'replay') replay = { ...message, balls: [] };
+    else if (replay) replay.balls.push(message); // the server sends nothing else in between
+    if (replay) {
+      if (replay.balls.length < replay.missed) return;
+      message = replay;
+      replay = null;
+    }
+
     if (message.type === 'snapshot' || message.type === 'replay') {
       lastSeq = message.seq;
     } else if (message.type === 'ball') {

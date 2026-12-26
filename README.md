@@ -62,6 +62,7 @@ Everything is JSON under `/api`. To call a route that needs a login, send the to
 | `GET /api/health` | anyone | `status` is `ok` while the server can reach its database. Also says whether this server is bowling, and how many seconds ago the last ball was |
 | `GET /api/matches` | anyone | Each match with its teams, loop, live score and the next over you can predict |
 | `GET /api/matches/:id/scorecard` | anyone | The current loop's full scorecard, with player names |
+| `GET /api/matches/:id/balls?since=123` | anyone | `{ balls }`: every ball after number 123, oldest first, for an app that can't use [the live feed](#the-live-feed). Without `since`, all the balls that are stored |
 | `GET /api/matches/:id/chat` | anyone | The last 50 chat messages, oldest first |
 | `POST /api/matches/:id/chat` | logged in | Takes `{ text }` with 1 to 500 characters, sends it to everyone watching and returns the saved `{ message }` |
 | `POST /api/matches/:id/ask` | anyone | Takes `{ question }` with 1 to 200 characters and returns `{ answer, basedOn, score }` (see [how it works](ARCHITECTURE.md#ask-the-match)) |
@@ -91,20 +92,20 @@ The ranges and the points are in `backend/src/cricket/predictions.mjs`, which th
 
 ## The live feed
 
-The page gets every ball over a WebSocket on `/ws`. Watching needs no login. Each message is JSON with a `type`:
+The page gets every ball over a WebSocket on `/ws?matchId=demo`. Watching needs no login. Each message is JSON with a `type`:
 
 | Type | When | What's in it |
 |---|---|---|
 | `snapshot` | first, for a new visitor | The match, every ball of the current loop, the leaderboard and the last 50 chat messages |
-| `replay` | first, for someone coming back | The same, but only the balls they missed |
-| `ball` | as soon as a ball is saved | The ball, its `seq` and the score |
-| `commentary` | right behind each ball, and again after the over | The ball's `seq` and its plain line in `text`. The second time, the AI's sentence is in `ai`. It's a message of its own so that slow commentary can't hold up the score. |
+| `replay` | first, for someone coming back | The same without the balls, and in `missed` how many balls follow |
+| `ball` | for each ball they missed, oldest first, and then for each new one as soon as it's saved | The ball and its `seq`. A new one also has the score, and a missed one its commentary |
+| `commentary` | right behind each new ball, and again after the over | The ball's `seq` and its plain line in `text`. The second time, the AI's sentence is in `ai`. It's a message of its own so that slow commentary can't hold up the score. |
 | `over_end`, `innings_end`, `match_end`, `loop_start` | when they happen | The over's runs, the innings total, the result, or the next toss |
 | `leaderboard` | after each full over | The 20 fans with the most points. Your own rank isn't in it, because everyone gets the same message. `GET /api/matches/:id/leaderboard` has that. |
 | `chat` | when a fan writes something | The message, with its `id`, the fan's name and the time. The fan who wrote it also gets it back from the API, so the page uses the `id` to show it once. |
 | `heartbeat` | every 10 s | Only the match id. It tells the page that the connection still works. |
 
-Every ball has a number, its `seq`, that goes up by one and never resets. To catch up after a break, connect to `/ws?lastSeq=123`, where 123 is the last ball you have. The server then sends every ball after it, once and in order. After more than 300 missed balls it sends a `snapshot` instead, because by then a different match is on. ARCHITECTURE.md has [the steps](ARCHITECTURE.md#coming-back-after-a-lost-signal).
+Every ball has a number, its `seq`, that goes up by one and never resets. To catch up after a break, connect to `/ws?matchId=demo&since=123`, where 123 is the last ball you have. The server then sends every ball after it, once and in order, before it goes on with the live ones. It keeps the balls of three matches, so this works after breaks of up to about 25 minutes. ARCHITECTURE.md has [the steps](ARCHITECTURE.md#coming-back-after-a-lost-signal).
 
 The page only ever sends `hidden` when its tab goes to the background, and `visible` when it's back. That way the AI doesn't write commentary for a tab that nobody is looking at.
 

@@ -1,13 +1,14 @@
 // The live feed: a WebSocket server on /ws that tells everyone watching about each ball.
 //
-// Watching needs no login. A new visitor connects to /ws. Someone coming back connects to
-// /ws?lastSeq=123, where 123 is the last ball they have. The first message they get is
-//   'snapshot'   the match and every ball of the current loop, for a new visitor
-//   'replay'     the match and only the balls after lastSeq, for someone coming back
+// Watching needs no login. A new visitor connects to /ws?matchId=demo. Someone coming back connects
+// to /ws?matchId=demo&since=123, where 123 is the last ball they have. The first message they get is
+//   'snapshot'   for a new visitor: the match, with every ball of the current loop
+//   'replay'     for someone coming back: the match, and how many balls they missed. Those follow
+//                right behind it, each in a 'ball' message of its own, oldest first
 // Both also have the leaderboard and the last 50 chat messages. After that they get each message
 // as it happens: 'ball', 'commentary', 'over_end', 'innings_end', 'match_end', 'loop_start' and
 // 'chat', a new 'leaderboard' after every full over, and a 'heartbeat' every 10 s. 'commentary'
-// comes right behind each ball with a plain line, and again when the AI has added its sentence.
+// comes right behind each live ball with a plain line, and again when the AI has added its sentence.
 //
 // The page only ever says one thing: 'hidden' when its tab goes to the background, and 'visible'
 // when it's back. The AI doesn't write for a tab that nobody is looking at.
@@ -22,27 +23,17 @@
 
 const { WebSocketServer } = require('ws');
 const { describeBall } = require('../cricket/format');
-const { fromRow } = require('../db/balls');
+const { ballsAfter } = require('../db/balls');
 const { latestMessages } = require('../db/chat');
 const { loadMatch, matchFacts } = require('../db/matches');
 const { topFans } = require('../db/predictions');
-
-// More than a whole loop (about 250 balls), so anyone who comes back during the same match
-// gets a replay. For someone away longer, the current match is more use than all they missed.
-const MAX_REPLAY = 300;
-
-// The last ball a returning client has, or null for a new visitor.
-function lastSeqFrom(url) {
-  const value = new URLSearchParams(url.split('?')[1]).get('lastSeq');
-  return /^\d{1,15}$/.test(value) ? Number(value) : null;
-}
 
 function createLiveFeed({ server, pool, runner, chat, commentary, heartbeatMs = 10000 }) {
   const { matchId, ctx } = runner;
   const names = Object.fromEntries(Object.values(ctx.players).map((p) => [p.id, p.name]));
   const battingOrders = Object.fromEntries(Object.values(ctx.teams).map((t) => [t.id, t.order.map((p) => p.id)]));
   // held: the messages held back during steps 1 and 2, or null once the client is live
-  const clients = new Set(); // { socket, held, lastSeq, heardAt, hidden }
+  const clients = new Set(); // { socket, tcp, held, lastSeq, heardAt, hidden }
 
   const wss = new WebSocketServer({
     server,
@@ -53,59 +44,59 @@ function createLiveFeed({ server, pool, runner, chat, commentary, heartbeatMs = 
   });
 
   wss.on('connection', (socket, req) => {
-    const client = { socket, held: [], lastSeq: 0, heardAt: Date.now(), hidden: false };
+    // ws already hangs up on a client that sends something broken. But an 'error' event that
+    // nobody listens for stops the whole server, so there has to be a listener.
+    socket.on('error', () => {});
+    const query = new URLSearchParams(req.url.split('?')[1]);
+    // There's only one match, so nobody has to say which. But a wrong id is a mistake.
+    if ((query.get('matchId') ?? matchId) !== matchId) return socket.close(1008, 'No match with that id');
+
+    const client = { socket, tcp: req.socket, held: [], lastSeq: 0, heardAt: Date.now(), hidden: false };
     clients.add(client);
     socket.on('message', (data) => { client.hidden = data.toString() === 'hidden'; });
     socket.on('pong', () => { client.heardAt = Date.now(); });
     socket.on('close', () => clients.delete(client));
-    // ws already hangs up on a client that sends something broken. But an 'error' event that
-    // nobody listens for stops the whole server, so there has to be a listener.
-    socket.on('error', () => {});
 
-    catchUp(client, lastSeqFrom(req.url)).catch((err) => {
+    // Without a number that makes sense, they get the whole match like a new visitor.
+    const since = query.get('since');
+    catchUp(client, /^\d{1,15}$/.test(since) ? Number(since) : null).catch((err) => {
       console.error('[ws] could not catch a client up:', err.message);
       socket.close(1011, 'Could not read the match'); // the page waits a moment and tries again
     });
   });
 
-  async function catchUp(client, lastSeq) {
+  async function catchUp(client, since) {
+    const send = (type, content) => client.socket.send(JSON.stringify({ type, ...content }));
+    const withLine = (ball) => ({ ...ball, commentary: describeBall(ctx, ball) });
+
     const match = await loadMatch(pool, matchId);
-    const latestSeq = Number(match.m.last_seq);
-    const missed = lastSeq === null ? null : await missedBalls(lastSeq, latestSeq);
-    const leaderboard = await topFans(pool, matchId);
-    const messages = await latestMessages(pool, matchId);
-    client.socket.send(JSON.stringify({
-      type: missed ? 'replay' : 'snapshot',
-      seq: latestSeq,
+    const seq = Number(match.m.last_seq);
+    const isBack = since !== null && since <= seq; // a ball we haven't bowled yet isn't one of ours
+    const missed = isBack ? await ballsAfter(pool, matchId, since, seq) : [];
+    const now = {
+      seq,
       match: { ...matchFacts(match), players: names, battingOrders },
-      balls: (missed ?? match.balls).map((b) => ({ ...b, commentary: describeBall(ctx, b) })),
-      leaderboard,
-      chat: messages,
-    }));
-    // The AI writes about an over after its last ball, so a returning client may not have its
-    // sentences for the last balls it saw. Twenty balls is two overs, with room for wides.
-    if (missed) {
-      for (const ball of match.balls.filter((b) => b.ai && b.seq <= lastSeq && b.seq > lastSeq - 20)) {
-        client.socket.send(JSON.stringify({ type: 'commentary', ...commentaryOn(ball) }));
+      leaderboard: await topFans(pool, matchId),
+      chat: await latestMessages(pool, matchId),
+    };
+    if (isBack) {
+      client.tcp.cork(); // packs all of this into a few big packets, instead of a tiny one for each ball
+      send('replay', { ...now, missed: missed.length });
+      for (const ball of missed) send('ball', withLine(ball));
+      // The AI writes about an over after its last ball, so a returning client may not have its
+      // sentences for the last balls it saw. Twenty balls is two overs, with room for wides.
+      for (const ball of match.balls) {
+        if (ball.ai && ball.seq <= since && ball.seq > since - 20) send('commentary', commentaryOn(ball));
       }
+      client.tcp.uncork();
+    } else {
+      send('snapshot', { ...now, balls: match.balls.map(withLine) });
     }
 
-    client.lastSeq = latestSeq;
+    client.lastSeq = seq;
     const { held } = client;
     client.held = null;
     for (const message of held) deliver(client, message);
-  }
-
-  // The balls after lastSeq, or null if the client needs a snapshot instead.
-  async function missedBalls(lastSeq, latestSeq) {
-    const count = latestSeq - lastSeq;
-    if (count < 0 || count > MAX_REPLAY) return null; // below 0 means it isn't one of our seqs
-    const { rows } = await pool.query(
-      'SELECT * FROM balls WHERE match_id = $1 AND seq > $2 AND seq <= $3 ORDER BY seq',
-      [matchId, lastSeq, latestSeq]
-    );
-    // seq never skips a number, so too few rows means the oldest ones have been deleted.
-    return rows.length === count ? rows.map(fromRow) : null;
   }
 
   // ai is only there once the AI has written its sentence.

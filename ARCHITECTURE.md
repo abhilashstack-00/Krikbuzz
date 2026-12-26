@@ -79,12 +79,12 @@ sequenceDiagram
     participant Feed as Live feed
     participant DB as Postgres
     Note over Phone: lost its signal after ball 123
-    Phone->>Feed: connect to /ws?lastSeq=123
+    Phone->>Feed: connect to /ws?matchId=demo&since=123
     Note over Feed: puts the phone on the live list,<br>but holds its messages back
     Feed->>DB: the balls after 123
     Note over Feed: ball 127 is bowled now<br>and held back
     DB-->>Feed: 124, 125 and 126
-    Feed->>Phone: a replay with 124, 125 and 126
+    Feed->>Phone: 124, 125 and 126, one by one
     Feed->>Phone: ball 127, which it held back
 ```
 
@@ -96,7 +96,7 @@ The page has its own share of the work, in [connection.js](frontend/src/live/con
 - It tries again after about half a second and then waits longer each time, up to 5 seconds. Part of each wait is random, so the fans don't all come back at the same moment after a restart.
 - If a ball is missing, it reconnects and asks for that one.
 
-Someone who missed more than 300 balls gets the whole current match instead of a replay, because by then a different match is on.
+The balls they missed come one by one, but the page only shows them once the last one is there. After more than five minutes away it asks for the whole match instead, because by then that's less to send than every ball it missed.
 
 ## What's in the database
 

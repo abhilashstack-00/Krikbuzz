@@ -30,6 +30,15 @@ const fromRow = (r) => ({
   ai: r.commentary, // null until the AI has written about it
 });
 
+// Every saved ball after `since` in order, up to and including `upTo`.
+async function ballsAfter(pool, matchId, since, upTo) {
+  const { rows } = await pool.query(
+    'SELECT * FROM balls WHERE match_id = $1 AND seq > $2 AND seq <= $3 ORDER BY seq',
+    [matchId, since, upTo]
+  );
+  return rows.map(fromRow);
+}
+
 // Adds the AI's sentences to balls that were saved without them.
 const saveCommentary = (pool, matchId, balls) => pool.query(
   `UPDATE balls SET commentary = written.ai
@@ -38,4 +47,4 @@ const saveCommentary = (pool, matchId, balls) => pool.query(
   [matchId, balls.map((b) => b.seq), balls.map((b) => b.ai)]
 );
 
-module.exports = { INSERT_BALL, insertParams, fromRow, saveCommentary };
+module.exports = { INSERT_BALL, insertParams, fromRow, ballsAfter, saveCommentary };

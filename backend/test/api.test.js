@@ -96,8 +96,21 @@ describe('HTTP API', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () => 
     }
   });
 
+  test('balls has every ball after a number, in order', async () => {
+    const { lastSeq } = runner.snapshot();
+    const balls = async (query) => (await call('GET', `/api/matches/demo/balls${query}`)).json.balls;
+    const five = await balls(`?since=${lastSeq - 5}`);
+    assert.deepEqual(five.map((b) => b.seq), [4, 3, 2, 1, 0].map((back) => lastSeq - back));
+    assert.ok(five.every((b) => b.commentary));
+    assert.deepEqual(await balls(`?since=${lastSeq}`), []);
+    assert.deepEqual((await balls('')).slice(-5), five, 'without a number, all the balls there are');
+    for (const bad of ['abc', '-1', '1.5', '99999999999999999999']) {
+      assert.equal((await call('GET', `/api/matches/demo/balls?since=${bad}`)).status, 400, bad);
+    }
+  });
+
   test('an unknown match is a 404', async () => {
-    for (const path of ['scorecard', 'leaderboard', 'chat']) {
+    for (const path of ['scorecard', 'balls', 'leaderboard', 'chat']) {
       assert.equal((await call('GET', `/api/matches/no-such-match/${path}`)).status, 404, path);
     }
   });
