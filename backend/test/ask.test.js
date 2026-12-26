@@ -435,6 +435,19 @@ describe('Asking over the API', { skip: !process.env.TEST_DATABASE_URL && 'TEST_
     assert.equal(written[0].input, `Question: Who's the top scorer?\n\nFacts:\n${basedOn.join('\n')}`);
   });
 
+  test('the AI picks from the languages that go with the letters of the question', async () => {
+    await answerTo('score', null);
+    const choicesFor = async (question) => {
+      assert.equal((await ask(question)).status, 200);
+      return written.at(-1).schema.properties.language.enum;
+    };
+    assert.deepEqual(await choicesFor('స్కోర్ ఎంత?'), ['Telugu in Telugu letters']);
+    assert.deepEqual(await choicesFor('Menon कैसे आउट हुआ?'), ['Hindi', 'Marathi', 'Nepali'].map((language) => `${language} in Devanagari letters`));
+    const typedInEnglishLetters = await choicesFor('score entha?');
+    assert.equal(typedInEnglishLetters[0], 'English');
+    assert.ok(typedInEnglishLetters.includes('Telugu in English letters'));
+  });
+
   test('an answer can have the digits of its own language', async () => {
     const { name, runs } = await topScorer();
     for (const digits of ['০১২৩৪৫৬৭৮৯', '०१२३४५६७८९', '౦౧౨౩౪౫౬౭౮౯']) {

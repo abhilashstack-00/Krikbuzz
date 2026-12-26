@@ -179,7 +179,7 @@ An AI that answers by itself makes up numbers now and then. So here the numbers 
 
 1. [questionReader.js](backend/src/ask/questionReader.js) finds out what the question is about: which of our 12 topics, which player and which over. A question about anything else, such as the weather, is refused here.
 2. [facts.js](backend/src/ask/facts.js) writes down what the saved balls say about that, in plain sentences: "Most runs in the match: Tenzin Lama with 65 runs off 35 balls." Something that hasn't happened yet is a fact too: "No wicket has fallen yet."
-3. [answerer.js](backend/src/ask/answerer.js) gives the question and the facts to an AI, which answers in a sentence or two, in the language of the question. If the facts don't have the answer, the fan is told that the scorecard doesn't say.
+3. [answerer.js](backend/src/ask/answerer.js) gives the question and the facts to an AI, which answers in a sentence or two, in the language of the question. It has to name that language before it answers, and it can only pick one that goes with the letters of the question. Without this, a question in Tamil now and then got its answer in Hindi. If the facts don't have the answer, the fan is told that the scorecard doesn't say.
 
 Before an answer goes out, [factCheck.js](backend/src/ai/factCheck.js) makes sure that every number, player and team in it is in the facts as well. If something isn't, the fan gets the facts themselves.
 
