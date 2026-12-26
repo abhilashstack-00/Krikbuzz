@@ -1,0 +1,36 @@
+# Runs every test and builds the site after each push, on the oldest Node version the project supports
+# and on a current one. The database is a throwaway: it's gone when the tests are done.
+name: Tests
+
+on: push
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        node: ['22.13', '24']
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: only-for-tests
+          POSTGRES_DB: krikbuzz_test
+        ports: ['5432:5432']
+        # The steps wait until the database answers
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm test
+        env:
+          TEST_DATABASE_URL: postgres://postgres:only-for-tests@127.0.0.1:5432/krikbuzz_test
+      - run: npm run build
