@@ -6,9 +6,10 @@
 //   'replay'     for someone coming back: the match, and how many balls they missed. Those follow
 //                right behind it, each in a 'ball' message of its own, oldest first
 // Both also have the leaderboard and the last 50 chat messages. After that they get each message
-// as it happens: 'ball', 'commentary', 'over_end', 'innings_end', 'match_end', 'loop_start' and
-// 'chat', a new 'leaderboard' after every full over, and a 'heartbeat' every 10 s. 'commentary'
-// comes right behind each live ball with a plain line, and again when the AI has added its sentence.
+// as it happens: 'ball', 'commentary', 'over_end', 'innings_end', 'innings_summary', 'match_end',
+// 'loop_start' and 'chat', a new 'leaderboard' after every full over, and a 'heartbeat' every 10 s.
+// 'commentary' comes right behind each live ball with a plain line, and again when the AI has added its
+// sentence. 'innings_summary' comes a few seconds after 'innings_end', once the AI has written it.
 //
 // The page only ever says one thing: 'hidden' when its tab goes to the background, and 'visible'
 // when it's back. The AI doesn't write for a tab that nobody is looking at.
@@ -127,6 +128,7 @@ function createLiveFeed({ server, pool, runner, chat, commentary, heartbeatMs = 
     broadcast('commentary', commentaryOn(ball));
   });
   commentary.on('written', (ball) => broadcast('commentary', commentaryOn(ball)));
+  commentary.on('summary', (summary) => broadcast('innings_summary', summary));
   for (const type of ['over_end', 'innings_end', 'match_end', 'loop_start']) {
     runner.on(type, (event) => broadcast(type, event));
   }

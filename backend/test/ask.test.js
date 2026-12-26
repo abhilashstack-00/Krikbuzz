@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const { Pool } = require('pg');
 const { createApp } = require('../src/app');
 const { createAnswerer } = require('../src/ask/answerer');
-const { TOPICS, factsFor } = require('../src/ask/facts');
+const { TOPICS, factsFor, inningsFacts } = require('../src/ask/facts');
 const { createQuestionReader } = require('../src/ask/questionReader');
 const { bowl, newMatchState } = require('../src/cricket/engine');
 const { mulberry32 } = require('../src/cricket/rng');
@@ -217,6 +217,87 @@ test('the wicket that fell last comes first, also when it is the lower one', () 
   assert.match(newest, /^The last wicket to fall was wicket 1 of Coastal Cyclones: Aarav Menon, out for 0 off 1 ball\. .* got out: run out, full and straight\.$/);
   assert.match(before, /^Before that came wicket 1 of Highland Hawks: Rohan Bhattarai/);
   assert.equal(facts(chase, 'now')[1], 'Aarav Menon is just out, so a new batter is coming in.');
+});
+
+test('an innings that has ended, for its summary', () => {
+  assert.deepEqual(inningsFacts(matchWith(FIRST_INNINGS), 1), {
+    course: ['Highland Hawks batted first and made 15 for 1 in 1.1 overs.'],
+    highlights: [
+      'Rohan Bhattarai made 6 runs off 2 balls, with 1 six.',
+      'Vishnu Raghavan took 1 wicket for 13 runs in 1 over.',
+      'The biggest partnership: 12 runs off 4 balls by the openers, Tenzin Lama and Rohan Bhattarai.',
+      'The biggest over: 13 runs in over 1, bowled by Vishnu Raghavan.',
+      'Tenzin Lama made 5 runs off 2 balls, with 1 four, and was not out.',
+      'Daniel Marak made 3 runs off 3 balls, and was not out.',
+    ],
+  });
+
+  // An innings with a single off the second ball of every over. at has the balls that went differently.
+  const singles = (innings, overs, team, bowler, at = {}) => {
+    let [striker, other, next] = [1, 2, 3];
+    return Array.from({ length: overs * 6 }, (_, i) => {
+      const where = `${Math.floor(i / 6)}.${(i % 6) + 1}`;
+      const what = at[where] ?? (i % 6 === 1 ? { batRuns: 1 } : {});
+      const id = (n) => `${team}-${String(n).padStart(2, '0')}`;
+      const bowled = ball(innings, where, id(striker), id(other), bowler, what.wicketKind ? { ...what, dismissed: id(striker) } : what);
+      if (what.wicketKind) [striker, next] = [next, next + 1];
+      return bowled;
+    });
+  };
+  const first = singles(1, 20, 'hhk', 'ccy-08', {
+    '7.1': { wicketKind: 'bowled' }, '7.4': { wicketKind: 'runout' }, '15.1': { batRuns: 6 }, '19.6': { wicketKind: 'lbw' },
+  });
+  const { course, highlights } = inningsFacts(matchWith(first), 1);
+  assert.deepEqual(course, [
+    'Highland Hawks batted first and made 26 for 3 in 20 overs.',
+    'After 6 overs, Highland Hawks were 6 for 0.',
+    'The last 5 overs brought 11 runs and 1 wicket.',
+  ]);
+  assert.deepEqual(highlights.slice(1, 5), [
+    'Vishnu Raghavan took 2 wickets for 26 runs in 20 overs.', // the run-out isn't one of the bowler's
+    'The biggest partnership: 18 runs off 74 balls by Kabir Sangma and Rohan Bhattarai, who came together in over 8 at 8 for 2.',
+    'The biggest over: 7 runs in over 16, bowled by Vishnu Raghavan.',
+    '2 wickets fell in over 8.',
+  ]);
+
+  const chase = singles(2, 17, 'ccy', 'hhk-08', { '9.6': { batRuns: 6 }, '16.3': { batRuns: 4 } }).slice(0, -3);
+  const won = inningsFacts(matchWith([...first, ...chase], { result: 'Coastal Cyclones won by 10 wickets' }), 2);
+  assert.deepEqual(won.course, [
+    'Coastal Cyclones needed 27 to win and made 27 for 0 in 16.3 overs. Coastal Cyclones won by 10 wickets with 21 balls left.',
+    'After 6 overs, Coastal Cyclones were 6 for 0.',
+    'With 5 overs left, Coastal Cyclones needed 6 runs.',
+  ]);
+  assert.deepEqual(won.highlights.map((h) => h.split(' ')[0]), ['Aarav', 'The', 'The', 'Kiran'], 'nobody took a wicket');
+});
+
+test('the facts about an innings agree with the simulator', () => {
+  for (let seed = 1; seed <= 100; seed += 1) {
+    const rng = mulberry32(seed);
+    let state = newMatchState(ctx, rng, 1);
+    const { battingFirst } = state;
+    const balls = [];
+    const ends = [];
+    const stands = [[0], [0]]; // the runs of each partnership, in both innings
+    while (!state.finished) {
+      const r = bowl(ctx, state, rng);
+      state = r.state;
+      balls.push({ ...r.ball, seq: balls.length + 1 });
+      const stand = stands[r.ball.innings - 1];
+      stand[stand.length - 1] += r.ball.batRuns + r.ball.extras;
+      if (r.ball.dismissed) stand.push(0);
+      ends.push(...r.events.filter((e) => e.type === 'innings_end'));
+    }
+    const match = matchWith(balls, { battingFirst, result: state.result.text });
+    for (const { innings, runs, wickets, legalBalls } of ends) {
+      const { course, highlights } = inningsFacts(match, innings);
+      const at = `seed ${seed}, innings ${innings}`;
+      const total = wickets === 10 ? `were all out for ${runs}` : `made ${runs} for ${wickets}`;
+      assert.ok(course[0].includes(`${total} in ${oversText(legalBalls).replace('.0', '')} overs.`), `${at}: ${course[0]}`);
+      assert.ok(highlights.some((h) => h.startsWith(`The biggest partnership: ${Math.max(...stands[innings - 1])} run`)), at);
+      assert.ok(highlights.length >= 3, at);
+      assert.doesNotMatch([...course, ...highlights].join('\n'), /undefined|null|NaN|Infinity|object|false|needed (0|-)/, at);
+    }
+  }
 });
 
 // Whatever the moment, there's something to say, and it never has a hole in it.

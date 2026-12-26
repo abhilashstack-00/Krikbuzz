@@ -1,9 +1,10 @@
-// Reads a match from the database, for the API and the live feed.
+// Reads a match from the database, for the API and the live feed, and saves what the AI says about it.
 
 const { currentScore, nextOver } = require('../cricket/live.mjs');
 const { fromRow } = require('./balls');
 
-// The match with its current loop, both teams, and that loop's balls in order.
+// The match with its current loop, both teams, that loop's balls in order, and what has been written about
+// its innings.
 async function loadMatch(pool, id) {
   const { rows: [m] } = await pool.query(
     `SELECT m.id, m.home_team, m.away_team, m.venue, m.overs_per_innings, m.status, m.current_loop, m.last_seq,
@@ -21,8 +22,17 @@ async function loadMatch(pool, id) {
     'SELECT * FROM balls WHERE match_id = $1 AND loop = $2 AND seq <= $3 ORDER BY seq',
     [id, m.current_loop, m.last_seq]
   );
-  return { m, teams: new Map(teams.map((t) => [t.id, t])), balls: balls.map(fromRow) };
+  const { rows: inningsSummaries } = await pool.query(
+    'SELECT innings, text, highlights FROM innings_summaries WHERE match_id = $1 AND loop = $2 ORDER BY innings',
+    [id, m.current_loop]
+  );
+  return { m, teams: new Map(teams.map((t) => [t.id, t])), balls: balls.map(fromRow), inningsSummaries };
 }
+
+const saveInningsSummary = (pool, { matchId, loop, innings, text, highlights }) => pool.query(
+  'INSERT INTO innings_summaries (match_id, loop, innings, text, highlights) VALUES ($1, $2, $3, $4, $5)',
+  [matchId, loop, innings, text, highlights]
+);
 
 // Everyone in the two teams. m is the match's row from loadMatch().
 async function loadPlayers(pool, m) {
@@ -32,7 +42,7 @@ async function loadPlayers(pool, m) {
 
 // The facts about a match that the balls can't tell you. battingFirst and toss are null until
 // the demo starts for the first time.
-function matchFacts({ m, teams }) {
+function matchFacts({ m, teams, inningsSummaries }) {
   return {
     id: m.id,
     venue: m.venue,
@@ -43,11 +53,12 @@ function matchFacts({ m, teams }) {
     toss: m.batting_first ? { winner: m.toss_winner, decision: m.toss_decision } : null,
     battingFirst: m.batting_first,
     result: m.finished_at ? m.result_text : null,
+    inningsSummaries, // [{ innings, text, highlights }], one for each innings that has ended
   };
 }
 
 // The facts plus the live score, for the API. innings is buildScorecard(balls).
-function summary({ m, teams, balls }, innings) {
+function summary({ m, teams, balls, inningsSummaries }, innings) {
   const score = m.batting_first
     ? currentScore(innings, {
       oversPerInnings: m.overs_per_innings,
@@ -56,7 +67,7 @@ function summary({ m, teams, balls }, innings) {
     })
     : null;
   return {
-    ...matchFacts({ m, teams }),
+    ...matchFacts({ m, teams, inningsSummaries }),
     status: m.status,
     lastSeq: Number(m.last_seq),
     score,
@@ -64,4 +75,4 @@ function summary({ m, teams, balls }, innings) {
   };
 }
 
-module.exports = { loadMatch, loadPlayers, matchFacts, summary };
+module.exports = { loadMatch, loadPlayers, saveInningsSummary, matchFacts, summary };

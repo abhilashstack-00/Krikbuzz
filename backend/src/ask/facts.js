@@ -1,4 +1,5 @@
-// What our own data says about a match, in plain sentences, for each kind of question fans ask.
+// What our own data says about a match, in plain sentences: for each kind of question fans ask, and for
+// the summary of an innings.
 //
 // Every number in an answer comes from here, and never from an AI. They're worked out from the
 // saved balls with the same rules as the scorecard on the page, so the two can't disagree. When
@@ -6,7 +7,7 @@
 
 const { describeBall } = require('../cricket/format');
 const { endsOver, onStrike } = require('../cricket/live.mjs');
-const { buildScorecard, howOut, oversText } = require('../cricket/scorecard.mjs');
+const { MAX_WICKETS, buildScorecard, howOut, oversText } = require('../cricket/scorecard.mjs');
 const { loadMatch, loadPlayers, summary } = require('../db/matches');
 
 // Everything the facts are made from, or null if there's no such match.
@@ -290,4 +291,65 @@ function factsFor(match, asked) {
   return facts.size > 0 ? [...facts] : ["This match hasn't had a ball yet."];
 }
 
-module.exports = { TOPICS, readMatch, factsFor };
+// An innings that has ended. course says how it went, starting with the total, and highlights has what
+// stood out. The first three highlights are the ones to show when there's no AI to choose.
+function inningsFacts({ balls: matchBalls, innings, players, teams, oversPerInnings, result }, number) {
+  const balls = matchBalls.filter((b) => b.innings === number);
+  const card = innings[number - 1];
+  const team = teams[card.battingTeam].name;
+  const nameOf = (id) => players[id].name;
+  const inOvers = (overs) => (overs === '1.0' ? 'in 1 over' : `in ${overs.replace('.0', '')} overs`);
+  const upTo = (overs) => balls.filter((b) => b.over < overs);
+  const early = upTo(6);
+  const beforeLast5 = upTo(oversPerInnings - 5);
+  const last5 = balls.slice(beforeLast5.length);
+
+  const course = [];
+  const total = `${card.wickets === MAX_WICKETS ? `were all out for ${card.runs}` : `made ${card.runs} for ${card.wickets}`} ${inOvers(card.overs)}`;
+  if (number === 1) course.push(`${team} batted first and ${total}.`);
+  if (early.length < balls.length) course.push(`After 6 overs, ${team} were ${runsOff(early)} for ${wicketsIn(early)}.`);
+  if (number === 1 && card.legalBalls === oversPerInnings * 6) {
+    course.push(`The last 5 overs brought ${count(runsOff(last5), 'run')} and ${count(wicketsIn(last5), 'wicket')}.`);
+  }
+  if (number === 2) {
+    const target = innings[0].runs + 1;
+    const toSpare = card.runs >= target ? ` with ${count(oversPerInnings * 6 - card.legalBalls, 'ball')} left` : '';
+    course.unshift(`${team} needed ${target} to win and ${total}. ${result}${toSpare}.`);
+    if (last5.length > 0) course.push(`With 5 overs left, ${team} needed ${count(target - runsOff(beforeLast5), 'run')}.`);
+  }
+
+  const [topScorer, ...scorers] = card.batters.toSorted((a, b) => b.runs - a.runs || a.balls - b.balls).slice(0, 3).map((c) => {
+    const hits = [c.fours && count(c.fours, 'four'), c.sixes && count(c.sixes, 'six', 'sixes')].filter(Boolean).join(' and ');
+    return `${nameOf(c.id)} made ${count(c.runs, 'run')} off ${count(c.balls, 'ball')}${hits && `, with ${hits}`}${c.out ? '' : ', and was not out'}.`;
+  });
+  const [topBowler, ...bowlers] = card.bowlers.filter((c) => c.wickets > 0)
+    .sort((a, b) => b.wickets - a.wickets || a.runs - b.runs).slice(0, 3)
+    .map((c) => `${nameOf(c.id)} took ${count(c.wickets, 'wicket')} for ${count(c.runs, 'run')} ${inOvers(c.overs)}.`);
+
+  // The balls in groups, one for each pair of batters. A wicket ends a partnership.
+  const stands = Object.values(Object.groupBy(balls, (_, i) => wicketsIn(balls.slice(0, i))));
+  const [stand] = stands.toSorted((a, b) => runsOff(b) - runsOff(a));
+  const [start] = stand;
+  const pair = `${nameOf(start.striker)} and ${nameOf(start.nonStriker)}`;
+  const before = balls.slice(0, balls.indexOf(start));
+  const faced = stand.filter((b) => b.extraType !== 'wide').length;
+  const who = before.length === 0 ? `the openers, ${pair}` : `${pair}, who came together in over ${start.over + 1} at ${runsOff(before)} for ${wicketsIn(before)}`;
+
+  const overs = oversOf(balls);
+  const [mostRuns] = overs.toSorted((a, b) => runsOff(b) - runsOff(a));
+  const [mostWickets] = overs.toSorted((a, b) => wicketsIn(b) - wicketsIn(a));
+
+  const highlights = [
+    topScorer,
+    topBowler,
+    `The biggest partnership: ${count(runsOff(stand), 'run')} off ${count(faced, 'ball')} by ${who}.`,
+    `The biggest over: ${count(runsOff(mostRuns), 'run')} in over ${mostRuns[0].over + 1}, bowled by ${nameOf(mostRuns[0].bowler)}.`,
+    // Not whose over it was, because one of them can be a run-out.
+    wicketsIn(mostWickets) > 1 && `${wicketsIn(mostWickets)} wickets fell in over ${mostWickets[0].over + 1}.`,
+    ...scorers,
+    ...bowlers,
+  ];
+  return { course, highlights: highlights.filter(Boolean) };
+}
+
+module.exports = { TOPICS, readMatch, factsFor, inningsFacts };

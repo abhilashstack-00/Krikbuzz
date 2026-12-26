@@ -65,6 +65,17 @@ CREATE TABLE IF NOT EXISTS match_loops (
   PRIMARY KEY (match_id, loop)
 );
 
+-- What fans read about an innings after its last ball. The AI writes the text and picks the highlights.
+CREATE TABLE IF NOT EXISTS innings_summaries (
+  match_id   TEXT NOT NULL,
+  loop       INT NOT NULL,
+  innings    SMALLINT NOT NULL CHECK (innings IN (1, 2)),
+  text       TEXT, -- NULL when the AI had no answer that could be used
+  highlights TEXT[] NOT NULL CHECK (cardinality(highlights) = 3),
+  PRIMARY KEY (match_id, loop, innings),
+  FOREIGN KEY (match_id, loop) REFERENCES match_loops (match_id, loop) ON DELETE CASCADE
+);
+
 -- Every delivery. The scorecard is always worked out from these rows, never stored.
 CREATE TABLE IF NOT EXISTS balls (
   match_id     TEXT NOT NULL REFERENCES matches(id),

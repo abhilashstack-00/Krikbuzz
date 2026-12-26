@@ -5,6 +5,7 @@
 // and every name in it is in the facts as well. If not, or if no AI has time to write, the fan
 // gets the facts themselves.
 
+const { isBackedUp } = require('../ai/factCheck');
 const { HttpError } = require('../http/errors');
 const { factsFor, readMatch } = require('./facts');
 const { createQuestionReader } = require('./questionReader');
@@ -31,20 +32,6 @@ const SCHEMA = {
   },
   required: ['inFacts', 'language', 'answer'],
 };
-
-// Digits in any script, and numbers written as words. Four and six aren't on the list, because in
-// cricket they're also the names of shots.
-const NUMBERS = /\p{Nd}+(?:\.\p{Nd}+)?|\b(?:two|three|five|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|hundred|century)\b/gu;
-// 7.50 and 7.5 are the same number. A word stays a word.
-const numbersIn = (text) => (text.toLowerCase().match(NUMBERS) ?? []).map((n) => (Number.isNaN(Number(n)) ? n : Number(n)));
-
-// Whether every number, player and team in the answer is in the facts as well.
-function isBackedUp(answer, facts, { players, teams }) {
-  const known = facts.join(' ');
-  const numbers = new Set(numbersIn(known));
-  const names = [...Object.values(players), ...Object.values(teams)].flatMap(({ name }) => name.split(' '));
-  return numbersIn(answer).every((n) => numbers.has(n)) && names.every((name) => !answer.includes(name) || known.includes(name));
-}
 
 // decide comes from ../ai/decisions.js, and write from ../ai/gemini.js.
 function createAnswerer({ pool, decide, write }) {
