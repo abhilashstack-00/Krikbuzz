@@ -143,3 +143,13 @@ The live link is one Railway service that runs everything, with a Railway Postgr
 | `DATABASE_URL`, `JWT_SECRET`, `GEMINI_API_KEY` | secret | `backend/.env.example` explains them |
 | `TRUST_PROXY` | `1` | The limits on logins, sign-ups and questions count each visitor by their own IP address. Without it they'd count Railway's proxies, which visitors share |
 | `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` | `10` | The time an old server gets to finish |
+
+## AI usage log
+
+I built Krikbuzz Live with Claude Code, an AI that works in my project folder. It wrote most of the code, the tests and the documents. I decided what to build and in which order, chose Railway and Google's free AI plan, set up the accounts and secrets, and approved every release.
+
+- 21 and 22 Dec: the database, the match simulator, the API with logins, and going live on Railway
+- 23 Dec: the live feed, the match screen, predictions, the leaderboard and the chat
+- 24 Dec: the AI commentary
+- 25 Dec: asking the match, the scorecard, the load test and ARCHITECTURE.md
+- 26 Dec: comparing everything with the brief, the contract tests, and commentary that keeps to the ball data
