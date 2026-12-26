@@ -2,16 +2,7 @@
 
 import { useState } from 'react';
 import { request } from '../fan/api.js';
-
-const TIME = new Intl.DateTimeFormat([], { timeStyle: 'short' });
-const DAY_AND_TIME = new Intl.DateTimeFormat([], { dateStyle: 'medium', timeStyle: 'short' });
-
-// Today's messages only need a time.
-function when(at) {
-  const date = new Date(at);
-  const isToday = date.toDateString() === new Date().toDateString();
-  return (isToday ? TIME : DAY_AND_TIME).format(date);
-}
+import { when } from '../when.js';
 
 function MessageBox({ matchId, account, onMessage, onLogIn }) {
   const { user, token, logOut } = account;

@@ -14,10 +14,10 @@ import { useLiveMatch } from './live/useLiveMatch.js';
 import { matchView } from './live/matchView.js';
 
 export function App() {
-  const { match, status, onMessage } = useLiveMatch();
+  const { match, status, savedAt, onMessage } = useLiveMatch();
   const view = match?.battingFirst ? matchView(match) : null; // battingFirst comes with the first toss
   const account = useAccount();
-  const game = usePredictions({ match, view, account });
+  const game = usePredictions({ match, view, account, offline: savedAt !== null });
   const [showAccount, setShowAccount] = useState(false);
   const tab = useTab();
   const last = match?.balls.at(-1);
@@ -27,7 +27,7 @@ export function App() {
     <main className="screen" style={view && { '--team': view.batting.color }}>
       <title>{view ? `${view.batting.short} ${view.runs}/${view.wickets} (${view.overs}) | Krikbuzz Live` : 'Krikbuzz Live'}</title>
       <Board match={match} view={view} status={status} user={account.user} onAccount={openAccount}>
-        <Predict match={match} open={view?.open} {...game} loggedIn={account.user !== null} onLogIn={openAccount} />
+        <Predict match={match} open={savedAt ? null : view?.open} savedAt={savedAt} {...game} loggedIn={account.user !== null} onLogIn={openAccount} />
       </Board>
       {view && (
         <div className="side">

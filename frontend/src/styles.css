@@ -96,7 +96,7 @@ button { cursor: pointer; }
   border-radius: 50%;
 }
 .status-live::before { background: currentColor; }
-.status-reconnecting { color: var(--marigold); }
+.status-reconnecting, .status-offline { color: var(--marigold); }
 
 .board h2 {
   font-size: 1.5rem;
@@ -147,6 +147,7 @@ button { cursor: pointer; }
 }
 
 .situation { margin-top: 1.1rem; }
+.board > :is(.total, .situation):last-child { padding-bottom: 1.25rem; } /* before there's a match to show */
 .headline {
   font-size: 1.375rem;
   font-weight: 650;

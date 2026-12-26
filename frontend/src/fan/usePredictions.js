@@ -9,15 +9,15 @@ const NO_PICKS = [];
 
 export const sameOver = (a, b) => a.innings === b.innings && a.over === b.over;
 
-export function usePredictions({ match, view, account }) {
+export function usePredictions({ match, view, account, offline }) {
   const { token, logOut } = account;
   const [saved, setSaved] = useState({}); // { picks, standing }, and the token and loop they're for
   const [error, setError] = useState(null);
   const lastRequest = useRef(0);
 
   // Points come in when an over ends, and picks stop counting when the innings or the match
-  // does. So whenever this changes, it's time to ask the server again.
-  const stage = view && `${match.loop}/${view.innings}/${Math.floor(view.legalBalls / 6)}/${match.result}`;
+  // does. So whenever this changes, it's time to ask the server again. Coming back online counts too.
+  const stage = view && !offline && `${match.loop}/${view.innings}/${Math.floor(view.legalBalls / 6)}/${match.result}`;
 
   useEffect(() => {
     setError(null); // old news after another over, or a new login

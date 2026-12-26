@@ -22,6 +22,13 @@ test('live balls are added to the snapshot, and their commentary comes later', (
   assert.deepEqual(later.balls.map((b) => b.ai), [undefined, undefined, 'Cut away past point.', undefined]);
 });
 
+test("the phone's own copy is only for when there's nothing else, and a snapshot replaces it", () => {
+  const saved = { type: 'saved', match: { ...facts(3), leaderboard: [], chat: [], balls: [ball(5, 3)] } };
+  assert.deepEqual(play(saved), saved.match);
+  assert.deepEqual(play(start, saved), play(start));
+  assert.deepEqual(play(saved, start), play(start));
+});
+
 test('a replay fills the gap', () => {
   const match = play(start, { type: 'replay', seq: 13, match: facts(4), balls: [ball(12), ball(13)], chat: [] });
   assert.deepEqual(seqs(match), [10, 11, 12, 13]);

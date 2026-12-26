@@ -89,7 +89,7 @@ function AtTheCrease({ batters, onStrike, bowler, players }) {
   );
 }
 
-const STATUS_TEXT = { connecting: 'Connecting', live: 'Live', reconnecting: 'Reconnecting' };
+const STATUS_TEXT = { connecting: 'Connecting', live: 'Live', reconnecting: 'Reconnecting', offline: 'Offline' };
 
 // user is whoever is logged in, or null. children go at the foot of the board.
 export function Board({ match, view, status, user, onAccount, children }) {

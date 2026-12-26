@@ -14,6 +14,10 @@ export function applyMessage(match, message) {
     case 'snapshot':
       return { ...message.match, leaderboard: message.leaderboard, chat: addToChat([], message.chat), balls: message.balls };
 
+    // What this device saved last, for as long as there's nothing better to show.
+    case 'saved':
+      return match ?? message.match;
+
     case 'replay': {
       // The next match may have started while this page was away. Then the old balls can go.
       const balls = [...match.balls, ...message.balls].filter((b) => b.loop === message.match.loop);
