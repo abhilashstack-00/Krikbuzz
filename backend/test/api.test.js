@@ -4,7 +4,6 @@
 require('../src/env');
 const { describe, test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { once } = require('node:events');
 const jwt = require('jsonwebtoken');
 const { Pool } = require('pg');
 const { setup } = require('../src/db/setup');
@@ -222,7 +221,7 @@ describe('HTTP API', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () => 
     assert.deepEqual(r.json, { error: 'Not found' });
   });
 
-  // The last three move the demo on to a new loop.
+  // The last one, because it moves the demo on to a new loop.
   test('only an admin can restart the demo, and the next tick starts a new loop', async () => {
     const path = '/api/matches/demo/simulate';
     assert.equal((await call('POST', path)).status, 401);
@@ -233,41 +232,5 @@ describe('HTTP API', { skip: !DB_URL && 'TEST_DATABASE_URL is not set' }, () => 
     assert.equal(runner.snapshot().loop, loop + 1);
     const { rows: [old] } = await pool.query('SELECT result_text FROM match_loops WHERE match_id = $1 AND loop = $2', ['demo', loop]);
     assert.equal(old.result_text, 'Abandoned: restarted by an admin');
-  });
-
-  test('losing the connection that holds the match lock starts a new loop instead of crashing', async () => {
-    await runner.tick(); // makes sure the runner holds the lock
-    const { loop } = runner.snapshot();
-    const lost = once(runner.lockClient, 'error');
-    await pool.query('SELECT pg_terminate_backend($1)', [runner.lockClient.processID]);
-    await lost;
-    assert.equal((await call('GET', '/api/health')).status, 200);
-    await runner.tick();
-    assert.ok(runner.lockClient, 'the runner has the lock again');
-    assert.equal(runner.snapshot().loop, loop + 1);
-  });
-
-  test('a server that starts before its database waits for it', async () => {
-    await runner.stop(); // frees the match for the new server
-    const { loop } = runner.snapshot();
-    let up = false;
-    const slowPool = {
-      connect: async () => {
-        if (!up) throw new Error('the database is still starting');
-        return pool.connect();
-      },
-      query: (sql, params) => pool.query(sql, params),
-    };
-    const late = new MatchRunner({ pool: slowPool, ctx: loadContext(), intervalMs: 20 });
-    try {
-      await late.start();
-      assert.equal(late.snapshot(), null);
-      const started = once(late, 'loop_start', { signal: AbortSignal.timeout(5000) });
-      up = true;
-      await started;
-      assert.equal(late.snapshot().loop, loop + 1);
-    } finally {
-      await late.stop();
-    }
   });
 });

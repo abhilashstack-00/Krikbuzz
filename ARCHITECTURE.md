@@ -60,7 +60,7 @@ sequenceDiagram
 ```
 
 1. [engine.js](backend/src/cricket/engine.js) decides what happens on the ball. It never touches the database, a timer or `Math.random`, so the same seed always plays the same match. That's how the tests can check hundreds of matches.
-2. [runner.js](backend/src/sim/runner.js) saves the ball in one transaction. If the ball ends an over, the fans' points are in the same transaction, and if it ends the match, so is the result.
+2. [runner.js](backend/src/sim/runner.js) saves the ball in one transaction. If the ball ends an over, the fans' points are in the same transaction, and if it ends the match, so is the result. The runner has a database connection of its own for this, so a ball never waits behind a crowd of fans.
 3. Only then does the runner announce the ball, so a crash can never take back something that fans have already seen.
 4. [liveFeed.js](backend/src/realtime/liveFeed.js) turns the ball into JSON once and sends it to everyone. The commentary follows in a message of its own, so it can never hold up the score.
 5. The page adds the ball to the ones it has and works out the score.
@@ -112,7 +112,7 @@ Someone who missed more than 300 balls gets the whole current match instead of a
 
 The demo starts again after every match, so there's an over 5 in each of them. The `loop` number tells them apart, and the server adds it to every prediction. Without it, over 5 of the second match would look like a duplicate of over 5 of the first.
 
-A ball every 3 seconds makes about a million rows in five weeks. So when a match starts, the runner deletes the balls of all but the last 10 matches. The predictions stay, and nobody loses points.
+A ball every 3 seconds makes about a million rows in five weeks. So when a match starts, the runner deletes the balls of all but that match and the two before it. The predictions stay, and nobody loses points.
 
 The tables are defined in [schema.sql](backend/src/db/schema.sql).
 
@@ -178,16 +178,16 @@ If the AI hasn't answered after 3 seconds, the message goes through and the AI g
 |---|---|---|
 | A phone loses its signal | It drops the phone after about half a minute without a sign of life | "Reconnecting", and then the balls they missed |
 | The database can't be reached | The next ball can't be saved, so it isn't announced. The runner tries again every 3 seconds | The score stands still, and then a new match starts |
-| A ball is saved, but the reply gets lost | The next save finds its `seq` already taken. The runner then trusts the database and starts a new match from there | A new match starts early |
+| The connection breaks while a ball is being saved | The runner can't tell whether the ball got through. So it trusts the database and starts a new match from there, and `seq` carries on after the last ball that did | A new match starts early |
 | The server restarts | Half a match can't go on, because its state was only in memory. It's marked as abandoned and a new one starts, with `seq` carrying on | A few seconds of "Reconnecting", and then a new match |
-| Two servers run at once, during a deploy | Only the one that holds a lock in Postgres may bowl. The other one waits for it | The same as a restart |
+| Two servers run at once, during a deploy | Only the one that holds a lock in Postgres may bowl, and it saves the balls on the connection that has the lock. If it loses that, it can't save another ball. The other server waits until the lock is free | The same as a restart |
 | Someone sends the live feed something broken or far too big | It hangs up on them | Nothing |
 
 ## What breaks first at 100,000 fans
 
-One server can't carry that many. To find out where it gives way, I let a simulated crowd loose on it, on a laptop with 4 cores. 500 people were no trouble: when they all arrived together, they had the match within 2 seconds, and after that every ball within 0.1 seconds. Beyond that, the weakest spot comes first:
+One server can't carry that many. To find out where it gives way, I let a simulated crowd loose on it, on a laptop with 4 cores. 500 people were no trouble: when they all arrived together, they had the match within 2.5 seconds, and after that every ball within 0.1 seconds. Beyond that, the weakest spot comes first:
 
-1. Many people arrive at once, for example after a restart. 1,000 of them waited 6 to 8 seconds, and the next ball came up to 3 seconds late. The server reads the whole match again for each one: five queries, and late in a match about 60 KB to send. The runner waits in the same queue for a database connection. I'd keep the match in memory, make one snapshot per ball for everyone who arrives, and give the runner a connection of its own.
+1. Many people arrive at once, for example after a restart. Late in a match, 1,000 of them waited 5 to 6 seconds, and the next ball came up to 3 seconds late. The server reads the whole match again for each one: five queries, and about 60 KB to send. I'd keep the match in memory and make one snapshot per ball for everyone who arrives.
 2. An over ends. 1,000 fans who were logged in waited up to 4.5 seconds for their points. Their pages all ask at the same moment, and each time the database adds up everybody's points. I'd add them up once after each over and let every request read from that.
 3. A ball is bowled. 2,000 people kept the server busy for up to 0.1 seconds. For 100,000 that would be 3 to 5 seconds, and there's a ball every 3. One thread sends every message to every fan, and a busy chat makes that many times worse. I'd run several servers. One bowls, which the lock already takes care of, and passes each ball on through Redis, and every server sends it to its own share of the fans. A busy chat would go out in small batches, a few times a second.
 4. Points are given out. 100,000 predictions took 1.1 seconds, and the over's last ball waits for them, because they're in one transaction. I'd give the points out right after the ball. If the server crashes in between, it can do that step again, because it only touches predictions that have no points yet.
