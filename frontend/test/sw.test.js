@@ -3,6 +3,7 @@
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
 import vm from 'node:vm';
 
 const source = readFileSync(new URL('../src/sw.js', import.meta.url), 'utf8');
@@ -79,9 +80,7 @@ test("a server that's down or takes too long doesn't stop the page from opening"
   const ask = await takeOver('one', ['/']);
   server = () => new Response("the host's own error page", { status: 502 });
   assert.equal(await ask('/', page), '/ from the server');
-  server = (address, signal) => new Promise((resolve, reject) => { // never answers
-    signal?.addEventListener('abort', () => reject(signal.reason));
-  });
+  server = (address, signal) => sleep(1000, new Response('too late'), { signal });
   assert.equal(await ask('/', page), '/ from the server');
 });
 

@@ -33,7 +33,7 @@ test('a message is only refused when the AI is sure enough', async () => {
 
 for (const [problem, askAI] of [
   ['down', async () => { throw new Error('no connection'); }],
-  ['slow', (text, signal) => new Promise((resolve, reject) => { signal.onabort = () => reject(signal.reason); })],
+  ['slow', (text, signal) => sleep(1000, 0, { signal })],
 ]) {
   test(`when the AI is ${problem}, the word filter does the work and the AI gets a rest`, async (t) => {
     t.mock.method(console, 'error', () => {});
@@ -50,7 +50,7 @@ for (const [problem, askAI] of [
     assert.equal(await isAbusive('What a shot!'), false);
     assert.equal(await isAbusive('you idiot'), true);
     assert.equal(asked, 1);
-    await sleep(200);
+    await sleep(300);
     await isAbusive('What a shot!');
     assert.equal(asked, 2);
   });

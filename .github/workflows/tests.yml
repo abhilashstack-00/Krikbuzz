@@ -1,5 +1,6 @@
-# Runs every test and builds the site after each push, on the oldest Node version the project supports
-# and on a current one. The database is a throwaway: it's gone when the tests are done.
+# Runs every test and builds the site after each push, on three versions of Node: the oldest one that the
+# project supports, the one that the live site runs on, and a newer one. The database is a throwaway: it's
+# gone when the tests are done.
 name: Tests
 
 on: push
@@ -12,9 +13,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
-      fail-fast: false # when one version fails, it helps to know about the other
+      fail-fast: false # when one version fails, it helps to know about the others
       matrix:
-        node: ['22.13', '24']
+        node: ['22.13', '22', '24']
     services:
       postgres:
         image: postgres:16

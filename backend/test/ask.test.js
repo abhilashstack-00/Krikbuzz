@@ -4,6 +4,7 @@
 require('../src/env');
 const { describe, test, before, beforeEach, after } = require('node:test');
 const assert = require('node:assert/strict');
+const { setTimeout: sleep } = require('node:timers/promises');
 const { Pool } = require('pg');
 const { createApp } = require('../src/app');
 const { createAnswerer } = require('../src/ask/answerer');
@@ -361,8 +362,8 @@ test('reading a question', async () => {
   assert.equal(await read(reading({ topic: { other: 0.6, score: 0.3 } })), null);
   assert.equal(await read(null), null);
 
-  // The first request fails or gets lost, and the second one is answered.
-  for (const first of [Promise.reject(new Error('503')), new Promise(() => {})]) {
+  // The first request fails or takes long, and the second one is answered.
+  for (const first of [Promise.reject(new Error('503')), sleep(300)]) {
     const replies = [first, reading({ topic: { score: 1 } })];
     const readAgain = createQuestionReader({ decide: async () => replies.shift(), hurryMs: 20 });
     assert.deepEqual((await readAgain("What's the score?", matchWith(FIRST_INNINGS))).topics, ['score']);

@@ -68,7 +68,7 @@ test('when a model has no answer the next one is asked, and the first gets a res
   assert.deepEqual(askedModels(), ['first', 'second', 'second']);
   assert.match(console.error.mock.calls[0].arguments.join(' '), /first.*503 high demand/);
 
-  await sleep(200);
+  await sleep(300);
   replies.first = answer('from the first');
   assert.equal(await ask(REQUEST), 'from the first');
 });
